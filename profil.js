@@ -1,5 +1,5 @@
 // Le profil du joueur : gemmes, tickets, persos, niveaux, missions, Chateau (ProfilJoueurSubsystem.cpp + ContenuDefinitions.cpp du PC).
-// Tout reste dans le navigateur. Aucun lien avec le compte du jeu PC. La sauvegarde existe en deux copies : si l'une est abimee, l'autre sert.
+// Garde dans le navigateur, et sur le serveur si le joueur a un compte (compte.js). La sauvegarde existe en deux copies : si l'une est abimee, l'autre sert.
 import { etage, flux } from './chateau.js'; import * as X from './expedition.js';
 export const COUT = 150, NIVMAX = 50, DOUBMAX = 5, PITY = 80, VEDETTE_PATCH = 'Akatsuki', FIN_PATCH = new Date(2027, 0, 2), RUNS = 2;
 const RANG = { R: 0, SR: 1, SSR: 2 }, RENDU = { R: 30, SR: 75, SSR: 150 }, JOUR = 864e5;
@@ -16,16 +16,18 @@ const A = [['A_Persos10', 'Obtiens 10 persos', '', 10, 300, 0, nbPersos], ['A_Pe
 const TABLE = { jour: J, semaine: S, succes: A };
 const jourDe = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, lundi = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
 const graine = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-const NEUF = { v: 1, pseudo: '', cree: false, gemmes: 0, tickets: 0, persos: {}, equipe: [], pity: 0, pityVed: 0, garantie: false, vedette: '', offerte: false, historique: [], invocations: 0, compteurs: {}, qJour: [], dJour: '', bonusJour: false, qSem: [], dSem: '', succes: [], vicJour: 0, dVic: '', victoires: 0, defaites: 0, etageMax: 0, etoiles: [], choix: '', propositions: [], cadeau: '', tuto: false, pas: 0, exp: null, runs: 0, dRuns: '', runPct: 100, expGagnees: 0, meilleurActe: 0 };
+const NEUF = { v: 1, compte: '', quand: 0, pseudo: '', cree: false, gemmes: 0, tickets: 0, persos: {}, equipe: [], pity: 0, pityVed: 0, garantie: false, vedette: '', offerte: false, historique: [], invocations: 0, compteurs: {}, qJour: [], dJour: '', bonusJour: false, qSem: [], dSem: '', succes: [], vicJour: 0, dVic: '', victoires: 0, defaites: 0, etageMax: 0, etoiles: [], choix: '', propositions: [], cadeau: '', tuto: false, pas: 0, exp: null, runs: 0, dRuns: '', runPct: 100, expGagnees: 0, meilleurActe: 0 };
 
 export function creerProfil(D, stock = globalThis.localStorage, alea = Math.random, horloge = () => new Date()) {
   const lire = k => { try { const x = JSON.parse(stock.getItem(k)); return x && x.v && x.persos ? x : null; } catch { return null; } };
   const JOUABLES = D.ordre.filter(n => D.persos[n].jouable), de = n => Math.floor(alea() * n), auj = () => jourDe(horloge());
   let p = { ...structuredClone(NEUF), ...(lire('profil') || lire('profil_copie') || {}) }; const suivre = [];
-  for (const n in p.persos) if (!D.persos[n]?.jouable) delete p.persos[n]; p.equipe = p.equipe.filter(n => p.persos[n]);
+  const nettoyer = () => { for (const n in p.persos) if (!D.persos[n]?.jouable) delete p.persos[n]; p.equipe = p.equipe.filter(n => p.persos[n]); }; nettoyer();
+  const ecrire = () => { try { const s = JSON.stringify(p); stock.setItem('profil', s); stock.setItem('profil_copie', s); } catch { /* navigation privee : la partie continue sans sauvegarde */ } };
   const P = {
     get p() { return p; }, D, JOUABLES, surChange: f => suivre.push(f),
-    sauver() { try { const s = JSON.stringify(p); stock.setItem('profil', s); stock.setItem('profil_copie', s); } catch { /* navigation privee : la partie continue sans sauvegarde */ } for (const f of suivre) f(); },
+    remplacer(x) { if (p.cree && !p.compte && x.cree) stock.setItem('profil_invite', JSON.stringify(p)); p = { ...structuredClone(NEUF), ...x }; nettoyer(); P.renouveler(); ecrire(); }, // la partie du compte prend la place ; une partie sans compte est gardee a part
+    sauver() { p.quand = Math.max(p.quand + 1, +horloge()); ecrire(); for (const f of suivre) f(); },
     commencer(pseudo) { // premier lancement : 1500 gemmes, 8 persos R au hasard, le cadeau beta
       p.pseudo = pseudo; if (!p.cree) { const L = JOUABLES.filter(n => D.persos[n].rarete === 'R' && !p.persos[n]), X = JOUABLES.filter(n => D.persos[n].rarete !== 'R' && !p.persos[n]); while (nbPersos(p) < 8 && (L.length || X.length)) { const T = L.length ? L : X; p.persos[T.splice(de(T.length), 1)[0]] = { niv: 1, exp: 0, dup: 0 }; } p.equipe = Object.keys(p.persos).slice(0, 4); p.gemmes = 1500; p.tickets += 160; p.cree = true; } P.renouveler(); P.sauver();
     },

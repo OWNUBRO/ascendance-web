@@ -9,6 +9,7 @@ import { BOSS, NB, etage as etageDe } from './chateau.js';
 import { creerProfil, bonusNiv } from './profil.js';
 import * as X from './expedition.js';
 import * as R from './reseau.js';
+import { creerCompte, creerSynchro } from './compte.js';
 import { Fond } from './fond.js';
 import { Vitrine } from './vitrine.js';
 import { creerHub } from './hub.js';
@@ -26,7 +27,7 @@ const puceG = (() => { const g = document.createElement('canvas').getContext('we
 const qualite = localStorage.qualite || 'auto', petit = qualite === 'basse' || qualite === 'auto' && (matchMedia('(pointer:coarse)').matches || q.has('petit')); const modeste = petit || qualite !== 'haute' && !/NVIDIA|GeForce|RTX|Radeon RX|Apple M\d/i.test(puceG); reglage.suffixe = modeste ? '_l' : '';
 const progres = (k, t) => { $('#charge i').style.transform = `scaleX(${k})`; if (t !== undefined) $('#charge small').textContent = t; }; progres(.1, 'Chargement…');
 const [donnees, texteRegles] = await Promise.all(['data.json', 'regles.js'].map(async f => (await fetch(f)).text())); progres(.4);
-const D = JSON.parse(donnees), P = creerProfil(D, q.has('j') ? { getItem: k => sessionStorage.getItem(q.get('j') + k), setItem: (k, v) => sessionStorage.setItem(q.get('j') + k, v) } : localStorage); // j : deux joueurs dans le meme navigateur, pour les essais
+const D = JSON.parse(donnees), stock = q.has('j') ? { getItem: k => sessionStorage.getItem(q.get('j') + k), setItem: (k, v) => sessionStorage.setItem(q.get('j') + k, v) } : localStorage, P = creerProfil(D, stock); // j : deux joueurs dans le meme navigateur, pour les essais
 const S = new Scene3D($('#toile'), { simple: petit, modeste }), C = new Combat3D(S, D), V = new Vitrine(D, modeste), F = new Fond(), DECORS = ['ruines', 'jardin', 'givre', 'abysses', 'braise'];
 S.vue = F.page; const H = creerHud({ D, C, S }), Film = creerFilm({ D, V, F, S });
 const ecran = e => { corps.dataset.ecran = e; corps.classList.toggle('pvp', !!duel); };
@@ -121,10 +122,12 @@ const jeu = {
   async lien() { const u = new URL(location.pathname, location.origin); u.searchParams.set('d', duel.code); if (q.has('local')) u.searchParams.set('local', ''); try { navigator.share && petit ? await navigator.share({ title: 'Ascendance', url: u.href }) : await navigator.clipboard.writeText(u.href); notifier('Lien copié. Envoie-le à ton ami.'); } catch { hub.pvp({ etat: u.href }); } },
   pret(eq) { duel.equipe = eq; engager(); },
 };
-const hub = creerHub({ D, P, V, F, S, jeu });
+const relais = q.has('local') ? 'local' : await fetch('relais.json').then(r => r.ok ? r.json() : null).catch(() => null);
+const compte = creerCompte(relais, stock), synchro = creerSynchro(P, compte, { occupe: () => corps.dataset.ecran !== 'hub' && corps.dataset.ecran !== 'charge', change: () => { if (corps.dataset.ecran === 'hub') hub.aller('accueil').then(() => notifier('Ta partie a continué sur un autre appareil : la voici.')); } });
+document.addEventListener('visibilitychange', () => { synchro.maintenant(); });
+const hub = creerHub({ D, P, V, F, S, jeu, compte, synchro });
 
 // ---------- PvP : contre un ami par code, ou un inconnu
-const relais = q.has('local') ? 'local' : await fetch('relais.json').then(r => r.ok ? r.json() : null).catch(() => null);
 const version = (await R.empreinte(donnees + texteRegles)).slice(0, 10); // deux jeux aux regles differentes refusent de se relier au lieu de se dedire en plein combat
 const CLE = 'duel' + (q.get('j') || ''), memoire = { lire: () => { try { return JSON.parse(sessionStorage[CLE] || 'null'); } catch { return null; } }, ecrire: m => { sessionStorage[CLE] = JSON.stringify(m); }, vider: () => { delete sessionStorage[CLE]; } };
 const canal = (code, recu) => relais === 'local' ? R.canalLocal(code, recu) : R.canalRelais(relais, code, recu);
@@ -187,5 +190,6 @@ $('#emotes').innerHTML = EMOTES.map((e, i) => `<button data-i="${i}" aria-label=
 // ---------- depart
 for (const n of ['pointerdown', 'keydown']) addEventListener(n, reveiller, { passive: true });
 S.boucle(dt => { if (S.vue === V) V.avancer(dt); F.avancer(dt); Film.avancer(dt); if (E && !enPause) C.avancer(dt); H.avancer(); dessinerChrono(); });
-progres(1); const reprise = relais && memoire.lire(); window.J = { D, P, C, S, G, V, F, H, hub, jeu, combat, finir, get E() { return E; }, get M() { return M; }, get duel() { return duel; } };
+progres(1); const reprise = relais && memoire.lire(); window.J = { D, P, C, S, G, V, F, H, hub, jeu, compte, synchro, combat, finir, get E() { return E; }, get M() { return M; }, get duel() { return duel; } };
+if (compte.connecte) await Promise.race([synchro.maintenant(), dormir(5000)]);
 if (!P.p.cree && !q.has('j')) hub.aller('pseudo'); else { if (!P.p.cree) P.commencer('Joueur ' + q.get('j')); if (reprise?.lien?.pair) { await hub.aller('pvp'); const d = ouvrirDuel(reprise.code, reprise.hote, reprise); d.equipe = d.m.secret ? JSON.parse(d.m.secret)[0] : null; await choisir(); if (d.lien.aRejouer() && d.lien.sortis.at(-1)) reprendreManche(d); } else if (relais && q.has('d')) { await hub.aller('pvp'); jeu.rejoindre(R.nettoyer(q.get('d'))); } else if (q.has('tuto')) jeu.tuto(); else if (q.has('etage')) jeu.etage(+q.get('etage')); else { await hub.aller(q.get('page') || 'accueil'); accueillir(); } }

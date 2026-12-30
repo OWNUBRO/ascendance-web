@@ -110,3 +110,4 @@ dialog{margin:auto;border:0;color:var(--papier);background:#12110f;touch-action:
 .cartex{scrollbar-width:none}.cartex::-webkit-scrollbar{display:none}.nd .im{-webkit-mask:linear-gradient(90deg,#0000,#000 45%);mask:linear-gradient(90deg,#0000,#000 45%)}
 
 .petit .gp{display:none}
+.cx .puce{justify-self:start}.petit .cx p{font-size:1.25rem}.petit .cx input{padding:.6rem 1rem}
