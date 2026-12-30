@@ -1,0 +1,24 @@
+
+MUSIQUES (OpenGameArt.org)
+- Menu            : "Once Upon a Time (loop)" - tad                 https://opengameart.org/content/once-upon-a-time-loop
+- Invocation      : "A Legend Will Rise (Orchestral)" - codemanu    https://opengameart.org/content/a-legend-will-rise-orchestral
+- Combat rapide   : "Battle Theme A" - cynicmusic                   https://opengameart.org/content/battle-theme-a
+- Chateau         : "Evil Approach" - nene                          https://opengameart.org/content/evil-approach
+- Boss            : "Sinister Boss Appears!" - cynicmusic           https://opengameart.org/content/sinister-boss-appears
+- Expedition      : "Unexplored (expanded)" - bo-jingles / tad      https://opengameart.org/content/unexplored-expansion
+- Expedition combat : "Determined Pursuit" - Emma_MA                https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+- PvP             : "JRPG Epic Rock Battle Theme #1" - hydrogene    https://opengameart.org/content/jrpg-epic-rock-battle-theme-1
+- Victoire        : "Victory Theme for RPG" - cynicmusic            https://opengameart.org/content/victory-theme-for-rpg
+- Defaite         : "Lament of the War" - cethiel                   https://opengameart.org/content/laments-of-the-war
+
+BRUITAGES
+- Kenney "Interface Sounds"                     https://opengameart.org/content/interface-sounds
+- Kenney "51 UI sound effects"                  https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+- Kenney "50 RPG sound effects"                 https://opengameart.org/content/50-rpg-sound-effects
+- "RPG Sound Pack" - artisticdude               https://opengameart.org/content/rpg-sound-pack
+- "100 CC0 SFX" - rubberduck                    https://opengameart.org/content/100-cc0-sfx
+- Sons d'elements et de reactions : synthetises pour le jeu (TripoSG/sons_fx.py)
+
+Voix japonaises : generees avec VOICEVOX (https://voicevox.hiroshiba.jp/), credit obligatoire dans le jeu :
+VOICEVOX:春日部つむぎ, VOICEVOX:青山龍星, VOICEVOX:東北ずん子, VOICEVOX:春歌ナナ, VOICEVOX:栗田まろん, VOICEVOX:波音リツ, VOICEVOX:雀松朱司, VOICEVOX:猫使アル, VOICEVOX:離途, VOICEVOX:中部つるぎ, VOICEVOX:麒ヶ島宗麟, VOICEVOX:四国めたん, VOICEVOX:九州そら, VOICEVOX:琴詠ニア, VOICEVOX:東北イタコ, VOICEVOX:剣崎雌雄, VOICEVOX:櫻歌ミコ, VOICEVOX:玄野武宏, VOICEVOX:小夜/SAYO, VOICEVOX:黒沢冴白, VOICEVOX:夜語トバリ, VOICEVOX:白上虎太郎, VOICEVOX:冥鳴ひまり, VOICEVOX:ちび式じい, VOICEVOX:†聖騎士 紅桜†, VOICEVOX:中国うさぎ, VOICEVOX:満別花丸, VOICEVOX:猫使ビィ, VOICEVOX:ずんだもん, VOICEVOX:暁記ミタマ, VOICEVOX:東北きりたん, VOICEVOX:ナースロボ＿タイプＴ, VOICEVOX:あいえるたん
+Moteur 3D : three.js (licence MIT)

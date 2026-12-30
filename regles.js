@@ -1,0 +1,611 @@
+// Regles de combat d'Ascendance, reecrites depuis le C++ (TurnManager_*.cpp). Aucun affichage ici.
+// Tout l'etat est un objet simple et le hasard vient de etat.rng : deux navigateurs qui jouent
+// les memes actions obtiennent exactement le meme combat (c'est la base du PvP).
+export const NIVEAU = 50, SEUIL = 100;
+const SOL = { explosion: 0.8, electro: 0.35, aurore: 0.4, gel: 30, vapeur: 0.5, detonation: 1.5 }; // vapeur : part des degats qui passe
+const PROLONGATION = { debut: 60, bonus: 5 };
+const R = Math.round;
+
+const PAIRES = { 'Feu+Foudre': 'EXPLOSION', 'Eau+Foudre': 'ÉLECTROCUTION', 'Eau+Glace': 'GEL', 'Feu+Glace': 'CHOC THERMIQUE', 'Eau+Feu': 'VAPEUR', 'Foudre+Glace': 'AURORE' };
+export const elSort = (p, s) => s?.el || p.el; // Castor et Lumi ont un sort d'un autre element que le leur
+export const reaction = (a, b) => (a && b && PAIRES[[a, b].sort().join('+')]) || '';
+
+// ---------- hasard reproductible (mulberry32)
+function hasard(e) {
+  e.rng = (e.rng + 0x6D2B79F5) | 0;
+  let t = Math.imul(e.rng ^ (e.rng >>> 15), 1 | e.rng);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const entre = (e, a, b) => a + (b - a) * hasard(e);
+
+// ---------- acces
+export const perso = (e, id) => e.persos[id];
+export const vivant = p => p.pv > 0;
+export const camp = (e, c) => e.persos.filter(p => p.camp === c);
+const vivants = (e, c) => e.persos.filter(p => p.camp === c && p.pv > 0);
+const passif = (p, t) => p.passif.t === t ? p.passif : null;
+const equipier = (e, p, t) => e.persos.find(q => q.camp === p.camp && q.pv > 0 && q.passif.t === t)?.passif || null; // passif d'equipe : un porteur en vie suffit
+const oter = (p, champ, n) => { p[champ] = { ...p[champ] }; delete p[champ][n]; };
+
+// Doublons : +10 % par doublon sur les bonus du passif. Les seuils, durees, plafonds et malus ne bougent pas (BoosterPassifs).
+const booster = (q, d) => { if (!d) return q; const k = 1 + .1 * d, o = { ...q }; for (const x of ['v', 'equipe', 'reduc']) if (typeof o[x] === 'number') o[x] = q.t === 'regeneration' ? R(o[x] * k) : o[x] * k; if (o.inflige > 1) o.inflige = 1 + (o.inflige - 1) * k; if (o.subi < 1) o.subi = Math.max(.05, 1 - (1 - o.subi) * k); return o; };
+
+// equipes = [[cle, ...4], [cle, ...4]], donnees = data.json. Une cle seule = niveau 50 sans rien d'autre (PvP).
+// En solo une place est { c: cle, niv: niveau de combat, pv: +% PV, def: +% DEF, dup: doublons, sorts: sorts appris }.
+// etage = { boss, mod, multPV, multAtk, bonus } (chateau.js, expedition.js) : le camp 1 est celui de l'etage
+export function creer(donnees, equipes, graine, etage = null) {
+  const e = { rng: graine | 0, sol: null, brume: [0, 0], fendues: [], tour: 0, actif: -1, fin: -1, main: graine & 1, reagit: false, meca: null, regen: 0, encore: false, dist: null, liens: [], appris: [[], []], reactions: [0, 0], persos: [] };
+  equipes.forEach((eq, c) => eq.forEach(x => {
+    const v = typeof x === 'string' ? { c: x } : x, cle = v.c, d = donnees.persos[cle], q = booster(d.passif, v.dup), pv = R(d.pv * (1 + (v.pv || 0) / 100));
+    e.persos.push({ id: e.persos.length, cle, nom: d.nom, camp: c, el: d.el, niv: v.niv ?? NIVEAU, pv, pvMax: pv, atk: d.atk, def: R(d.def * (1 + (v.def || 0) / 100)), vit: d.vit, pc: d.pc, pcMax: d.pc,
+      passif: q, sorts: v.sorts?.length ? [...d.sorts, ...v.sorts] : d.sorts, init: 0, bouclier: 0, garde: false, mult: q.t === 'vaBanque' ? q.inflige : 1, recu: q.t === 'vaBanque' ? q.subi : 1,
+      bonus: {}, inflige: 0, subi: 0, veng: 0, morts: 0, tue: false, rejoue: 0, reserve: false, pacte: null, releve: false, focus: null, meneur: 0,
+      cd: {}, buffs: [], provoque: null, charge: null, echo: null, surchargePc: 0, joues: 0,
+      coups: {}, rencontres: {}, touches: {}, rage: 0, rageTouche: false, ragePrete: false, rebond: false, immunise: false, combo: null, phase: null,
+      absorbe: false, double: false, posture: false, crois: 1, defCum: 1, sceau: 1, coupsDonnes: 0, meute: null, souffle: false });
+  }));
+  for (const c of [0, 1]) {
+    const eq = camp(e, c);
+    if (new Set(eq.map(p => p.el)).size >= 4)
+      for (const p of eq) { p.pvMax = p.pv = R(p.pv * (1 + donnees.harmonie / 100)); p.def = R(p.def * (1 + donnees.harmonie / 100)); }
+  }
+  for (const c of [0, 1]) { const a = camp(e, c).find(p => passif(p, 'aguerri')); if (a) for (const x of camp(e, 1 - c)) x.provoque = { par: a.id, tours: dureeMal(e, x, 2) }; }
+  if (etage) preparerEtage(e, etage);
+  return e;
+}
+
+// Copie rapide pour la recherche de l'IA (les donnees fixes restent partagees).
+export function copier(e) {
+  return { ...e, meca: e.meca && { ...e.meca }, liens: e.liens.slice(), appris: e.appris.slice(), reactions: e.reactions.slice(), brume: e.brume.slice(), fendues: e.fendues.slice(), persos: e.persos.map(p => ({ ...p, cd: { ...p.cd }, buffs: p.buffs.map(b => ({ ...b })), meute: p.meute && { ...p.meute, eq: { ...p.meute.eq } },
+    provoque: p.provoque && { ...p.provoque }, coups: { ...p.coups }, rencontres: { ...p.rencontres }, touches: { ...p.touches } })) };
+}
+
+// ---------- degats
+const nbSol = e => e.sol ? 2 : 0;
+export const solVerrouille = e => e.persos.some(p => p.pv > 0 && p.buffs.some(b => b.t === 'verrou')); // Verrou de Sybille et d'Edvard
+// Ce que le sort declenche avec le sol : la Fission l'avale, elle ne reagit pas
+export const reactionDe = (e, p, s) => s?.eff === 'fission' ? '' : reaction(e.sol, elSort(p, s));
+function multiplicateur(e, a, c) { // tout ce qui multiplie un coup, sans consommer aucun etat
+  let m = (1 + a.niv / 100) * a.mult * c.recu, q;
+  if ((q = passif(a, 'exploiteur')) && e.sol && e.sol !== a.el) m *= 1 + 2 * q.v * 1.5 / 100;
+  if (q = passif(a, 'fureur')) m *= 1 + (a.coups[c.id] || 0) * q.v / 100;
+  if ((q = passif(a, 'premierSang')) && !a.touches[c.id]) m *= 1 + q.v / 100;
+  if ((q = passif(a, 'sangFroid')) && a.pv / a.pvMax * 100 < q.seuil) m *= 1 + q.v / 100;
+  if ((q = passif(a, 'rage')) && a.ragePrete) m *= 1 + a.rage * q.v / 100;
+  if (q = passif(c, 'aguerri')) m *= 1 - Math.min((c.rencontres[a.id] || 0) * q.v, q.max) / 100;
+  if ((q = passif(a, 'chasseur')) && c.pv / c.pvMax < a.pv / a.pvMax) m *= 1 + q.v / 100;
+  if (passif(a, 'karma') && a.subi > a.inflige) m *= 1 + a.passif.v / 100;
+  if (passif(c, 'karma') && c.inflige > c.subi) m *= 1 + c.passif.v / 100;
+  if (c.pv / c.pvMax < .25 && (q = equipier(e, c, 'gardien'))) m *= 1 - q.v / 100;
+  if (c.garde) m /= 2;
+  if (c.posture) m *= .9;
+  if (e.meca) m *= multMeca(e, a, c);
+  if (e.fendues.includes(c.id)) m *= 2;
+  if (e.brume[c.camp] > 0) m *= SOL.vapeur;
+  return m;
+}
+const plafond = (c, d) => passif(c, 'endurance') ? Math.min(d, c.pvMax * c.passif.v / 100) : d; // Brannok
+const coeur = (a, c, perce) => Math.max(2 * a.atk - (perce ? 0 : c.def), 0.5 * a.atk);
+const perceProchain = a => !!passif(a, 'decisif') && a.coupsDonnes % 3 === 2; // Hayate : le 3e, le 6e...
+export const estimer = (e, a, c, mult = 1, perce = false) => Math.max(1, plafond(c, coeur(a, c, perce || perceProchain(a)) * mult * multiplicateur(e, a, c))); // sans hasard
+
+function calculer(e, a, c, mult, perce, ev) {
+  if (perceProchain(a)) { perce = true; ev?.push({ t: 'passif', id: a.id, quoi: 'decisif', sur: c.id }); }
+  if (passif(a, 'decisif')) a.coupsDonnes++;
+  let d = coeur(a, c, perce) * entre(e, 0.85, 1.15) * mult * multiplicateur(e, a, c);
+  if (e.tour > PROLONGATION.debut) d *= 1 + (e.tour - PROLONGATION.debut) * PROLONGATION.bonus / 100;
+  const i = e.fendues.indexOf(c.id); if (i >= 0) e.fendues.splice(i, 1);
+  if (passif(a, 'rage') && a.ragePrete) { a.rage = 0; a.ragePrete = false; }
+  if (passif(c, 'endurance') && d > c.pvMax * c.passif.v / 100) ev?.push({ t: 'passif', id: c.id, quoi: 'endurance' });
+  d = Math.max(1, plafond(c, d)); const n = R(d); a.inflige += n; c.subi += n; if (a.pacte) a.pacte = { ...a.pacte, deg: a.pacte.deg + n };
+  return d;
+}
+function relever(c, ev) { // Taran : ses ancetres le relevent, une fois
+  if (c.pv > 0 || c.releve || !passif(c, 'ancetres')) return; c.releve = true; c.pv = Math.max(1, R(c.pvMax * c.passif.v / 100)); ev.apres = { t: 'passif', id: c.id, quoi: 'ancetres', pv: c.pv };
+}
+const suite = ev => { if (ev.apres) { ev.push(ev.apres); delete ev.apres; } };
+function infliger(e, c, d, ev, extra) { // un lien partage le coup a parts egales entre ceux qui restent
+  if (d <= 0) return 0;
+  const L = e.liens.find(l => l.ids.includes(c.id)), M = L ? L.ids.map(i => e.persos[i]).filter(vivant) : null; if (!M || M.length < 2) return encaisser(e, c, d, ev, extra);
+  const part = Math.max(1, R(d / M.length)); let r = 0; for (const m of M) { const n = encaisser(e, m, part, ev, m === c ? extra : { ...extra, lien: c.id }); if (m === c) r = n; } return r;
+}
+const bas = (e, c) => e.tuto ? Math.min(c.pv, R(c.pvMax / 4)) : 0; // pendant les tours ecrits du tutoriel, personne ne meurt
+function encaisser(e, c, d, ev, extra) { // passe par le bouclier
+  if (d <= 0) return 0;
+  if (c.absorbe) { c.absorbe = false; ev.push({ t: 'absorbe', id: c.id }); soigner(c, d, ev); return 0; }
+  const absorbe = Math.min(c.bouclier, d);
+  c.bouclier -= absorbe;
+  if (c.immunise && c.bouclier <= 0) c.immunise = false;
+  const reel = d - absorbe; c.pv = Math.max(bas(e, c), c.pv - reel); relever(c, ev);
+  ev.push({ t: 'degats', id: c.id, n: reel, absorbe, pv: c.pv, bouclier: c.bouclier, mort: c.pv <= 0, ...extra }); suite(ev); chasse(e, c, extra.par);
+  if (e.meca) mecaDegats(e, c, reel, ev, extra);
+  souffle(e, c, extra.par, ev);
+  return reel;
+}
+function brut(e, c, d, ev, extra) { // reaction : traverse le bouclier
+  if (c.pv <= 0) return;
+  const n = Math.max(1, R(d)); c.pv = Math.max(bas(e, c), c.pv - n); relever(c, ev);
+  ev.push({ t: 'degats', id: c.id, n, absorbe: 0, pv: c.pv, bouclier: c.bouclier, mort: c.pv <= 0, ...extra }); suite(ev); chasse(e, c, extra.par);
+  if (e.meca) mecaDegats(e, c, n, ev, extra);
+  souffle(e, c, extra.par, ev);
+}
+const chasse = (e, c, par) => { const a = e.persos[par]; if (a && c.pv <= 0 && passif(a, 'instinct')) a.tue = true; }; // Wolf
+function souffle(e, c, par, ev) { // Kagero : en mourant, il frappe celui qui l'a tue
+  const q = passif(c, 'souffle'), a = e.persos[par]; if (!q || c.pv > 0 || c.souffle || !a || a === c || a.pv <= 0) return;
+  c.souffle = true; ev.push({ t: 'passif', id: c.id, quoi: 'souffle', sur: a.id });
+  infliger(e, a, Math.max(1, R(c.pvMax * q.v / 100)), ev, { par: c.id, souffle: true });
+}
+function grandir(p, stats, champ, v, max) { // bonus permanent qui se cumule, jusqu'a max fois la stat de depart
+  if (p[champ] >= max) return false;
+  const n = Math.min(p[champ] * (1 + v / 100), max), k = n / p[champ] - 1; p[champ] = n;
+  for (const s of stats) { const g = R(p[s] * k); p[s] += g; if (s === 'pvMax') p.pv += g; }
+  return true;
+}
+const TOUT = ['atk', 'def', 'vit', 'pvMax'];
+function apresCoup(e, a, c, ev, d = 0) {
+  c.veng++; for (const m of vivants(e, a.camp)) if (m.focus && m.focus.c === c.id && !m.focus.fait && !m.focus.par.includes(a.id)) { // Selka : deux allies sur la meme proie
+    const par = [...m.focus.par, a.id]; m.focus = { ...m.focus, par, fait: par.length >= 2 }; if (par.length >= 2) { const n = R(m.atk * m.passif.v / 100); ev.push({ t: 'passif', id: m.id, quoi: 'focus', sur: c.id }); for (const x of vivants(e, m.camp)) { x.atk += n; x.buffs.push({ t: 'stat', stat: 'atk', n, tours: dureeBien(e, x, 2) }); ev.push({ t: 'stat', id: x.id, stat: 'atk', plus: true }); } }
+  }
+  if (passif(c, 'vengeance') && d > 0 && vivant(a) && a !== c) { ev.push({ t: 'passif', id: c.id, quoi: 'vengeance', sur: a.id }); infliger(e, a, Math.max(1, R(d * c.passif.v / 100)), ev, { par: c.id, riposte: true }); }
+  let g = passif(c, 'coriace'); if (g && vivant(c) && grandir(c, ['def'], 'defCum', g.v, g.max)) ev.push({ t: 'passif', id: c.id, quoi: 'coriace', n: c.defCum });
+  if (c.posture && d > 0 && vivant(a)) { c.posture = false; ev.push({ t: 'riposte', id: c.id, sur: a.id }); brut(e, a, d * 1.5, ev, { par: c.id, riposte: true }); }
+  if (passif(c, 'aguerri')) c.rencontres[a.id] = (c.rencontres[a.id] || 0) + 1;
+  if (passif(a, 'premierSang') && !a.touches[c.id]) { a.touches[c.id] = 1; ev.push({ t: 'passif', id: a.id, quoi: 'premierSang', sur: c.id }); }
+  if (passif(a, 'fureur')) { a.coups[c.id] = (a.coups[c.id] || 0) + 1; ev.push({ t: 'passif', id: a.id, quoi: 'fureur', sur: c.id, n: a.coups[c.id] }); }
+  const q = passif(c, 'rebond');
+  if (q && !c.rebond && c.pv / c.pvMax * 100 < q.seuil) {
+    c.rebond = true; c.bouclier += R(c.pvMax * q.v / 100); c.immunise = true;
+    ev.push({ t: 'passif', id: c.id, quoi: 'rebond', bouclier: c.bouclier });
+  }
+  if (passif(c, 'rage')) c.rageTouche = true;
+}
+
+// ---------- le sol
+const appris = (e, p, el) => e.appris[p.camp].includes(el) && !!equipier(e, p, 'serment'); // Edvard
+const protege = (p, e = null, el = null) => p.immunise || p.passif.t === 'sceau' || !!e && appris(e, p, el);
+const impassible = p => p.passif.t === 'impassible'; // Suiren
+const leger = (e, c) => { const q = equipier(e, c, 'leger'); return q ? 1 - Math.min(100, q.v || 50) / 100 : 1; }; // Lila
+function reagir(e, a, c, ev, s = null) { // un sort du meme element que le sol le vide
+  const el = elSort(a, s), avant = e.sol, fission = s?.eff === 'fission', nom = fission ? '' : reaction(avant, el);
+  if (!solVerrouille(e)) e.sol = fission || avant === el ? null : el;
+  if (e.meca) mecaSol(e, a, c, avant, nom, ev, el);
+  if (!nom) { if (avant !== e.sol) ev.push({ t: 'sol', el: e.sol }); return; }
+  const brume = e.brume; e.brume = [0, 0]; const base = estimer(e, a, c); e.brume = brume; // la Vapeur ne reduit que le coup, pas la reaction
+  const b = vivants(e, a.camp).find(p => p.passif.t === 'boost' && p.passif.reac === nom), fois = passif(a, 'jumelle') ? 2 : 1, deton = s?.eff === 'detonation', k = (b ? 1 + b.passif.v / 100 : 1) * (deton ? SOL.detonation : 1) * fois, coups = (1 + !!b + deton) * fois; e.reactions[a.camp]++;
+  if (fois > 1) ev.push({ t: 'passif', id: a.id, quoi: 'jumelle', nom });
+  if (b) ev.push({ t: 'passif', id: b.id, quoi: 'boost', nom });
+  const q = passif(a, 'combo');
+  if (q && !a.combo) { a.combo = { atk: R(a.atk * q.v / 100), vit: R(a.vit * q.v / 100) }; a.atk += a.combo.atk; a.vit += a.combo.vit; ev.push({ t: 'passif', id: a.id, quoi: 'combo' }); }
+  ev.push({ t: 'reaction', nom, avant, el, par: a.id, sur: c.id }, { t: 'sol', el: e.sol });
+  const touche = p => vivant(p) && !protege(p, e, el);
+  if (nom === 'EXPLOSION') { if (touche(c)) brut(e, c, base * SOL.explosion * k, ev, { reac: nom, par: a.id }); }
+  else if (nom === 'ÉLECTROCUTION') { for (const p of vivants(e, 1 - a.camp)) if (touche(p)) brut(e, p, base * SOL.electro * k, ev, { reac: nom, par: a.id }); }
+  else if (nom === 'GEL') { if (touche(c) && !impassible(c)) { c.init -= SOL.gel * k * leger(e, c); ev.push({ t: 'gel', id: c.id }); } }
+  else if (nom === 'CHOC THERMIQUE') { if (touche(c)) { e.fendues = e.fendues.filter(i => i !== c.id); for (let i = 0; i < coups; i++) e.fendues.push(c.id); ev.push({ t: 'fendu', id: c.id }); } }
+  else if (nom === 'VAPEUR') { e.brume[a.camp] = Math.max(e.brume[a.camp], Math.min(2, coups)); ev.push({ t: 'brume', camp: a.camp, n: e.brume[a.camp] }); }
+  else for (const p of vivants(e, a.camp)) soigner(p, R(base * SOL.aurore * k), ev);
+}
+function soigner(p, n, ev) { const v = Math.min(p.pvMax - p.pv, n); if (v > 0) { p.pv += v; ev.push({ t: 'soin', id: p.id, n: v, pv: p.pv }); } }
+const voilee = (e, c, s) => e.brume[c.camp] > 0 && (!s || s.pui > 0); // un sort sans degats ne dissipe pas la Vapeur
+function frapper(e, a, c, s, ev, coups) { // toute l'action est reduite, zone comprise, puis la Vapeur perd une charge
+  const v = voilee(e, c, s); if (v) ev.push({ t: 'voile', id: c.id, par: a.id });
+  coups(); if (v) { e.brume[c.camp]--; ev.push({ t: 'brume', camp: c.camp, n: e.brume[c.camp] }); }
+}
+
+// ---------- actions
+export const muet = p => p.buffs.some(b => b.t === 'silence');
+export const cout = (e, p, s) => { const q = equipier(e, p, 'efficacite'); return q ? Math.max(0, R(s.cout * (1 - q.v / 100))) : s.cout; }; // Cyrus
+export const peutLancer = (e, p, s) => !(p.cd[s.id] > 0) && !muet(p) && p.pc >= cout(e, p, s);
+const SURSOI = ['verrou', 'posture', 'distorsion', 'lien', 'rempart', 'reinit']; // le sort touche tout le monde ou soi : rien a viser
+export const viseAllie = s => !!s && s.type === 'buff';
+export function cibles(e, p, s) {
+  if (viseAllie(s)) return s.aoe || SURSOI.includes(s.eff) ? [p] : vivants(e, p.camp).filter(c => s.eff !== 'celerite' || c !== p);
+  const v = p.provoque && e.persos[p.provoque.par];
+  return v && vivant(v) && !(s && s.aoe) ? [v] : vivants(e, 1 - p.camp);
+}
+// Une action = { s: index du sort, -1 attaque simple ou -2 garde, c: id de la cible }
+export function actions(e, p) {
+  const L = cibles(e, p, null).map(c => ({ s: -1, c: c.id }));
+  p.sorts.forEach((s, i) => { if (peutLancer(e, p, s)) { const C = cibles(e, p, s); (s.aoe ? C.slice(0, 1) : C).forEach(c => L.push({ s: i, c: c.id })); } });
+  L.push({ s: -2, c: p.id });
+  return L;
+}
+export function valide(e, x) {
+  const p = e.persos[e.actif];
+  return e.fin < 0 && !!p && !!x && actions(e, p).some(y => y.s === x.s && (y.c === x.c || (x.s >= 0 && p.sorts[x.s].aoe && e.persos[x.c] && e.persos[x.c].camp !== p.camp && vivant(e.persos[x.c]))));
+}
+
+const NOMSTAT = { augmenteAttaque: 'atk', augmenteVitesse: 'vit', baisseAttaque: 'atk', baisseVitesse: 'vit' };
+const dureeMal = (e, p, n) => equipier(e, p, 'discipline') ? Math.max(1, n - 1) : n, dureeBien = (e, p, n) => n + (equipier(e, p, 'ancrage') ? 1 : 0); // Vesta, Anselme
+function modifier(e, p, stat, pour, tours, ev) { // hausse ou baisse d'une stat, rendue quand la duree est finie
+  const n = R(p[stat] * pour / 100); p[stat] += n; tours = n < 0 ? dureeMal(e, p, tours) : dureeBien(e, p, tours); p.buffs.push({ t: 'stat', stat, n, tours, mal: n < 0 }); ev.push({ t: 'stat', id: p.id, stat, plus: n > 0 });
+}
+function encaisse(p, b, ev) { p.recu *= b.recu; p.buffs.push(b); ev.push({ t: b.recu > 1 ? 'marque' : 'rempart', id: p.id }); } // prend plus ou moins de degats, pour un temps
+function talion(e, a, c, s, ev) { // Azar : le malus repart vers celui qui l'a lance, et il en tire la moitie
+  if (!passif(c, 'talion') || !vivant(a) || !vivant(c) || a.camp === c.camp) return; const m = s.v / 200;
+  if (s.eff === 'baisseVitesse' || s.eff === 'baisseAttaque') { ev.push({ t: 'passif', id: c.id, quoi: 'talion', sur: a.id }); modifier(e, a, NOMSTAT[s.eff], -s.v * (s.eff === 'baisseVitesse' ? leger(e, a) : 1), s.duree, ev); modifier(e, c, NOMSTAT[s.eff], s.v / 2, s.duree, ev); }
+  else if (s.eff === 'marque') { ev.push({ t: 'passif', id: c.id, quoi: 'talion', sur: a.id }); encaisse(a, { t: 'marque', tours: dureeMal(e, a, s.duree), recu: 1 + s.v / 100, mal: true }, ev); encaisse(c, { t: 'rempart', tours: dureeBien(e, c, s.duree), recu: 1 - m }, ev); }
+  else if (s.eff === 'silence') { ev.push({ t: 'passif', id: c.id, quoi: 'talion', sur: a.id }); a.buffs.push({ t: 'silence', tours: dureeMal(e, a, s.duree), mal: true }); ev.push({ t: 'silence', id: a.id }); }
+  else if (s.eff === 'provocation') { ev.push({ t: 'passif', id: c.id, quoi: 'talion', sur: a.id }); a.provoque = { par: c.id, tours: dureeMal(e, a, s.duree) }; ev.push({ t: 'provoque', id: a.id, par: c.id }); }
+}
+function retirer(p, b) { if (b.recu) p.recu /= b.recu; if (b.stat) p[b.stat] -= b.n; }
+export const nbMalus = p => p.buffs.filter(b => b.mal).length + (p.provoque ? 1 : 0);
+function coupDeSort(e, a, c, s, ev) {
+  let d = 0;
+  if (s.pui > 0) {
+    let m = s.pui / 10;
+    if (s.eff === 'amplificateur' && !e.sol) m *= 1 + 2 * s.v / 100;
+    if (s.eff === 'coupDeGrace' && c.pv / c.pvMax * 100 < s.seuil) m *= s.v;
+    if (s.eff === 'charge') m *= s.v;
+    if (s.eff === 'surcharge') { m *= 1 + a.surchargePc * s.v / 100; a.surchargePc = 0; }
+    if (s.eff === 'renversement' && !impassible(c)) m *= 1 + Math.max(0, c.init) * s.v / 100;
+    if (s.eff === 'rites') m *= 1 + camp(e, a.camp).filter(p => p.pv <= 0 && !p.larve).length * s.v / 100;
+    if (s.eff === 'vengeance') { m *= 1 + a.veng * s.v / 100; a.veng = 0; }
+    d = calculer(e, s.eff === 'miroir' ? c : a, c, m, s.perce, ev);
+    infliger(e, c, R(d), ev, { par: a.id });
+    apresCoup(e, a, c, ev, d);
+    if (s.eff === 'fission' && vivant(c) && e.sol) infliger(e, c, R(d * nbSol(e) * s.v / 100), ev, { par: a.id, fission: true });
+  }
+  if (s.eff === 'baisseVitesse' && horloge(e) && c.id === e.meca.id && e.meca.compte < 5) { e.meca.compte++; ev.push({ t: 'sentence', id: c.id, n: e.meca.compte, recule: true }); }
+  if (s.eff === 'baisseVitesse' || s.eff === 'baisseAttaque') modifier(e, c, NOMSTAT[s.eff], -s.v * (s.eff === 'baisseVitesse' ? leger(e, c) : 1), s.duree, ev);
+  if (s.eff === 'marque' && vivant(c)) encaisse(c, { t: 'marque', tours: dureeMal(e, c, s.duree), recu: 1 + s.v / 100, mal: true }, ev);
+  if (s.eff === 'silence') { c.buffs.push({ t: 'silence', tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'silence', id: c.id }); }
+  if (s.eff === 'bombe') { c.buffs.push({ t: 'bombe', deg: s.deg, tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'bombe', id: c.id }); }
+  if (s.eff === 'contagion') { const L = vivants(e, c.camp).filter(p => p !== c), M = c.buffs.filter(b => b.mal); if (L.length && (M.length || c.provoque)) { const x = L[Math.floor(hasard(e) * L.length)]; for (const b of M) { x.buffs.push({ ...b }); if (b.recu) x.recu *= b.recu; if (b.stat) x[b.stat] += b.n; } if (c.provoque) x.provoque = { ...c.provoque }; ev.push({ t: 'contagion', id: x.id, de: c.id }); } }
+  const q = passif(c, 'sceau'); if (q && vivant(c) && grandir(c, TOUT, 'sceau', q.v, q.max)) ev.push({ t: 'passif', id: c.id, quoi: 'sceau', n: c.sceau, pv: c.pv });
+  if (s.eff === 'provocation') { c.provoque = { par: a.id, tours: dureeMal(e, c, s.duree) }; ev.push({ t: 'provoque', id: c.id, par: a.id }); }
+  if (vivant(c)) talion(e, a, c, s, ev);
+  if (s.eff === 'echo' && d > 0 && vivant(c)) { a.echo = { c: c.id, n: Math.max(1, R(d * s.v / 100)) }; ev.push({ t: 'echoPose', id: c.id, par: a.id }); }
+  if (s.eff === 'chaine' && d > 0) {
+    const autres = vivants(e, c.camp).filter(p => p !== c);
+    for (let i = 0; i < s.nb && autres.length; i++) {
+      const x = autres.splice(Math.floor(hasard(e) * autres.length), 1)[0];
+      infliger(e, x, R(d * s.v / 100), ev, { par: a.id, chaine: c.id });
+    }
+  }
+}
+
+// Joue l'action x du perso actif. Rend la liste des evenements a montrer, dans l'ordre.
+export function jouer(e, x) {
+  const ev = [], a = e.persos[e.actif], c = e.persos[x.c];
+  if (x.s === -2) { a.garde = true; ev.push({ t: 'action', id: a.id, sort: -2 }); return finir(e, a, ev); }
+  const s = x.s >= 0 ? a.sorts[x.s] : null;
+  ev.push({ t: 'action', id: a.id, sort: x.s, c: c.id });
+  if (!s) {
+    frapper(e, a, c, null, ev, () => {
+      const n = a.double ? 2 : 1; a.double = false;
+      for (let i = 0; i < n && vivant(c) && vivant(a); i++) { const d = calculer(e, a, c, 1, false, ev); infliger(e, c, R(d), ev, { par: a.id }); apresCoup(e, a, c, ev, d); }
+    });
+    return finir(e, a, ev);
+  }
+  const prix = cout(e, a, s); a.pc -= prix;
+  if (s.eff === 'surcharge') { a.surchargePc = a.pc; a.pc = 0; }
+  if (s.cd > 0) a.cd[s.id] = s.cd;
+  if (s.type === 'buff') {
+    if (s.eff === 'bouclier') { c.bouclier += R(c.pvMax * s.pui / 100); ev.push({ t: 'bouclier', id: c.id, n: c.bouclier }); }
+    else if (NOMSTAT[s.eff]) modifier(e, c, NOMSTAT[s.eff], s.pui, s.duree, ev);
+    else if (s.eff === 'celerite') { if (!impassible(c)) c.init = 100; ev.push({ t: 'celerite', id: c.id }); }
+    else if (s.eff === 'rempart') for (const p of vivants(e, a.camp)) encaisse(p, { t: 'rempart', tours: dureeBien(e, p, s.duree), recu: 1 - s.pui / 100 }, ev);
+    else if (s.eff === 'distorsion') { distordre(e, false); e.dist = { tours: dureeBien(e, a, s.duree), d: {} }; distordre(e, true); ev.push({ t: 'distorsion', id: a.id }); }
+    else if (s.eff === 'reinit') for (const p of vivants(e, a.camp)) { const n = p === a ? a.cd[s.id] : 0; p.cd = n ? { [s.id]: n } : {}; ev.push({ t: 'reinit', id: p.id }); }
+    else if (s.eff === 'reserve') { c.reserve = true; ev.push({ t: 'reserve', id: c.id }); }
+    else if (s.eff === 'lien') { e.liens.push({ ids: vivants(e, a.camp).map(p => p.id), tours: dureeBien(e, a, s.duree) }); ev.push({ t: 'lien', id: a.id, ids: e.liens.at(-1).ids }); }
+    else if (s.eff === 'pacte') { const n = R(c.atk * s.pui / 100); c.atk += n; c.pacte = { tours: dureeBien(e, a, Math.max(1, s.duree)), atk: n + (c.pacte?.atk || 0), deg: 0, v: s.retour }; ev.push({ t: 'pacte', id: c.id }); }
+    else if (s.eff === 'verrou') { a.buffs.push({ t: 'verrou', tours: dureeBien(e, a, s.duree) }); ev.push({ t: 'verrou', id: a.id }); }
+    else if (s.eff === 'absorption') { c.absorbe = true; ev.push({ t: 'absorption', id: c.id }); }
+    else if (s.eff === 'posture') { a.posture = true; ev.push({ t: 'posture', id: a.id }); }
+    else if (s.eff === 'frenesie') for (const p of vivants(e, a.camp)) { p.double = true; ev.push({ t: 'double', id: p.id }); }
+    return finir(e, a, ev);
+  }
+  if (s.eff === 'charge') { a.charge = { s: x.s, c: c.id }; ev.push({ t: 'charge', id: a.id, sur: c.id }); return finir(e, a, ev); }
+  if (s.eff === 'provocation') { a.recu *= 1 - s.v / 100; a.buffs.push({ t: 'provocation', tours: dureeBien(e, a, s.duree), recu: 1 - s.v / 100 }); }
+  const n = a.double ? 2 : 1; a.double = false;
+  e.reagit = !!reactionDe(e, a, s);
+  frapper(e, a, c, s, ev, () => { for (const t of s.aoe ? vivants(e, c.camp) : [c]) for (let i = 0; i < n && vivant(t); i++) coupDeSort(e, a, t, s, ev); });
+  reagir(e, a, c, ev, s); e.reagit = false;
+  if (s.eff === 'curee' && !vivant(c) && vivant(a)) { a.pc = Math.min(a.pcMax, a.pc + prix); a.rejoue++; ev.push({ t: 'curee', id: a.id }); }
+  if (s.eff === 'raffle' && vivant(a)) { a.double = true; ev.push({ t: 'double', id: a.id }); }
+  return finir(e, a, ev);
+}
+function finir(e, a, ev) {
+  a.joues++; if (a.rejoue > 0) { a.rejoue--; if (vivant(a) && !verifierFin(e, ev)) { e.encore = true; return ev; } } // il rejoue tout de suite
+  const q = passif(a, 'croissance'); if (q && vivant(a) && grandir(a, TOUT, 'crois', q.v, q.max)) ev.push({ t: 'passif', id: a.id, quoi: 'croissance', n: a.crois, pv: a.pv });
+  a.init = 0; if (a.reserve) { a.reserve = false; a.init = 50; } e.actif = -1; verifierFin(e, ev); return ev; }
+function verifierFin(e, ev) {
+  if (e.fin >= 0) return true;
+  const v = [vivants(e, 0).length, vivants(e, 1).length];
+  if (v[0] && v[1]) return false;
+  e.fin = v[0] ? 0 : v[1] ? 1 : 2; ev.push({ t: 'fin', gagnant: e.fin });
+  return true;
+}
+
+// ---------- tours
+// Egalite parfaite entre les deux camps : chacun passe devant a son tour, sinon le camp 0 jouerait toujours le premier.
+const devant = (q, p, a, b, main) => a > b + 1e-6 || (Math.abs(a - b) <= 1e-6 && q.camp !== p.camp && q.camp === main);
+// Passe au prochain perso qui doit choisir. Rend les evenements du debut de tour (echo, charge liberee...).
+export function suivant(e) {
+  const ev = [];
+  if (e.encore) { e.encore = false; ev.push({ t: 'rejoue', id: e.actif }); return ev; }
+  for (let garde = 0; garde < 60 && e.fin < 0; garde++) {
+    const L = e.persos.filter(vivant);
+    const attente = Math.min(...L.map(p => Math.max(0, SEUIL - p.init) / Math.max(1, p.vit)));
+    let p = null;
+    for (const q of L) { q.init += attente * Math.max(1, q.vit); if (q.init >= 99.99 && (!p || devant(q, p, q.init, p.init, e.main))) p = q; }
+    if (L.some(q => q.camp !== p.camp && Math.abs(q.init - p.init) < 1e-6)) e.main = 1 - p.camp;
+    e.actif = p.id; e.tour++;
+    ev.push({ t: 'tour', id: p.id, tour: e.tour });
+    if (e.tour === PROLONGATION.debut + 1) ev.push({ t: 'prolongation' });
+    if (p.provoque && --p.provoque.tours <= 0) p.provoque = null;
+    let boum = 0; p.buffs = p.buffs.filter(b => { if (--b.tours > 0) return true; retirer(p, b); if (b.t === 'bombe') boum += b.deg; return false; });
+    if (boum) { p.pv = Math.max(0, p.pv - boum); relever(p, ev); ev.push({ t: 'explose', id: p.id }, { t: 'degats', id: p.id, n: boum, absorbe: 0, pv: p.pv, bouclier: p.bouclier, mort: p.pv <= 0, bombe: true }); suite(ev); if (!vivant(p)) { p.init = 0; e.actif = -1; if (verifierFin(e, ev)) break; continue; } }
+    humeurs(e, p, ev); phase(p, ev); caprices(e, p, ev);
+    let q = passif(p, 'regeneration'); if (q) { const n = R(p.pvMax * q.v / 100); if (p.pv < p.pvMax) { ev.push({ t: 'passif', id: p.id, quoi: 'regeneration' }); soigner(p, n, ev); } }
+    if (passif(p, 'instinct')) { const v = p.tue ? p.passif.v : 0; if (v || p.bonus.instinct) recalculer(p, 'instinct', Object.fromEntries(TOUT.map(x => [x, v]))); if (v) ev.push({ t: 'passif', id: p.id, quoi: 'instinct' }); else p.bonus = { ...p.bonus, instinct: null }; p.tue = false; }
+    if (passif(p, 'rage')) {
+      if (p.rageTouche) { p.ragePrete = p.rage > 0; p.rageTouche = false; if (p.ragePrete) ev.push({ t: 'passif', id: p.id, quoi: 'ragePrete', n: p.rage }); }
+      else { p.rage++; ev.push({ t: 'passif', id: p.id, quoi: 'rage', n: p.rage }); }
+    }
+    if ((q = passif(p, 'forge')) && e.sol && e.sol !== p.el && !solVerrouille(e)) { // Isolde avale le sol
+      const el = e.sol; e.sol = null; ev.push({ t: 'passif', id: p.id, quoi: 'forge', el }, { t: 'sol', el: null, de: p.id });
+      if (el === 'Eau') soigner(p, R(p.pvMax * q.v / 100), ev); else modifier(e, p, el === 'Feu' ? 'atk' : 'vit', q.v, q.tours, ev);
+    }
+    masque(e, p, ev); if (passif(p, 'serment') && !e.appris[p.camp].length) { const n = {}; for (const x of vivants(e, 1 - p.camp)) n[x.el] = (n[x.el] || 0) + 1; e.appris[p.camp] = CYCLE_EL.filter(x => n[x]).sort((a, b) => n[b] - n[a]).slice(0, 2); ev.push({ t: 'passif', id: p.id, quoi: 'serment' }); }
+    global(e, ev); if (!vivant(p)) { p.init = 0; e.actif = -1; if (verifierFin(e, ev)) break; continue; }
+    if (p.combo) { p.atk -= p.combo.atk; p.vit -= p.combo.vit; p.combo = null; }
+    distordre(e, false, true); e.liens = e.liens.map(l => ({ ...l, tours: l.tours - 1 })).filter(l => l.tours > 0); meneur(e, ev); meute(e, ev);
+    p.garde = p.posture = false;
+    for (const k in p.cd) if (--p.cd[k] <= 0) delete p.cd[k];
+    if (e.regen && p.camp === 1) soigner(p, R(p.pvMax * e.regen / 100), ev);
+    if (e.meca && mecaTour(e, p, ev)) { finir(e, p, ev); continue; }
+    if (p.echo) {
+      const x = p.echo, c = e.persos[x.c]; p.echo = null;
+      if (vivant(c)) { ev.push({ t: 'echo', id: c.id, par: p.id }); infliger(e, c, x.n, ev, { par: p.id, echo: true }); if (verifierFin(e, ev)) break; }
+    }
+    if (!p.charge) return ev;
+    const { s, c: ic } = p.charge, c = e.persos[ic]; p.charge = null;
+    if (vivant(c)) {
+      ev.push({ t: 'action', id: p.id, sort: s, c: ic, liberee: true });
+      const S = p.sorts[s], n = p.double ? 2 : 1; p.double = false; e.reagit = !!reactionDe(e, p, S);
+      frapper(e, p, c, S, ev, () => { for (let i = 0; i < n && vivant(c); i++) coupDeSort(e, p, c, S, ev); }); reagir(e, p, c, ev, S); e.reagit = false;
+    }
+    finir(e, p, ev);
+  }
+  return ev;
+}
+// ---------- passifs qui bougent a chaque tour
+const CYCLE_EL = ['Eau', 'Feu', 'Foudre', 'Glace'];
+function recalculer(p, cle, k) { // rend l'ancien bonus, pose le nouveau (en %)
+  const d = p.bonus[cle] || {}, n = {}; for (const s of TOUT) { p[s] -= d[s] || 0; n[s] = k[s] ? R(p[s] * k[s] / 100) : 0; p[s] += n[s]; } p.bonus = { ...p.bonus, [cle]: n }; p.pv = Math.min(p.pv, p.pvMax);
+}
+const partout = v => ({ atk: v, def: v, vit: v, pvMax: v }), rendu = (p, cle) => p.pv / (p.pvMax - (p.bonus[cle]?.pvMax || 0));
+function humeurs(e, p, ev) {
+  const q = p.passif; let v;
+  if (q.t === 'bobine') { v = e.sol && e.sol !== p.el ? 3 * q.v : 0; recalculer(p, 'bobine', partout(v)); if (v) ev.push({ t: 'passif', id: p.id, quoi: 'bobine' }); }
+  else if (q.t === 'grace') { v = Math.pow(Math.min(1, rendu(p, 'grace')), 1.5) * 100 * q.v; recalculer(p, 'grace', partout(v)); if (v >= 1) ev.push({ t: 'passif', id: p.id, quoi: 'grace' }); }
+  else if (q.t === 'abois') { v = Math.pow(Math.max(0, 1 - p.pv / p.pvMax), 1.3) * 100 * q.v; recalculer(p, 'abois', { vit: v }); if (v >= 1) ev.push({ t: 'passif', id: p.id, quoi: 'abois' }); }
+}
+const ROUE = ['atk', 'def', 'vit'];
+function caprices(e, p, ev) {
+  const q = p.passif, n = p.joues;
+  if (q.t === 'focus') { const L = vivants(e, 1 - p.camp).sort((a, b) => a.pv / a.pvMax - b.pv / b.pvMax || a.id - b.id); p.focus = L.length ? { c: L[0].id, par: [], fait: false } : null; if (L.length) ev.push({ t: 'passif', id: p.id, quoi: 'proie', sur: L[0].id }); }
+  else if (q.t === 'boussole') { recalculer(p, 'roue', { [ROUE[n % 3]]: q.v }); ev.push({ t: 'passif', id: p.id, quoi: 'boussole', stat: ROUE[n % 3] }); }
+  else if (q.t === 'pileface') { const pile = n % 2 === 0; recalculer(p, 'roue', { [ROUE[n % 3]]: pile ? q.v : -q.malus }); ev.push({ t: 'passif', id: p.id, quoi: pile ? 'pile' : 'face', stat: ROUE[n % 3] }); }
+}
+function masque(e, p, ev) { // Marlo : un tour il rit, un tour il pleure
+  if (p.passif.t !== 'instable') return; const v = p.passif.v, n = p.joues, k = n >> 1;
+  if (n % 2) { ev.push({ t: 'passif', id: p.id, quoi: 'pleure' }); modifier(e, p, ['vit', 'atk', 'def'][k % 3], -Math.max(1, R(v / 2)) * (k % 3 === 0 ? leger(e, p) : 1), 2, ev); return; }
+  ev.push({ t: 'passif', id: p.id, quoi: 'joie' });
+  if (k % 4 < 2) modifier(e, p, k % 4 ? 'vit' : 'atk', v, 2, ev); else if (k % 4 === 2) { p.bouclier += Math.max(1, R(p.pvMax * v / 200)); ev.push({ t: 'bouclier', id: p.id, n: p.bouclier }); } else soigner(p, Math.max(1, R(p.pvMax * v / 200)), ev);
+}
+function global(e, ev) { // ce qui se compte a chaque tour, de n'importe qui
+  for (const p of e.persos) if (p.pacte) { const t = p.pacte.tours - 1; if (t > 0) { p.pacte = { ...p.pacte, tours: t }; continue; } const x = p.pacte; p.pacte = null; p.atk = Math.max(1, p.atk - x.atk); const n = R(x.deg * x.v / 100); if (n > 0 && vivant(p)) { ev.push({ t: 'pacteFin', id: p.id }); brut(e, p, n, ev, { par: -1, pacte: true }); } }
+  for (const p of e.persos) if (vivant(p) && passif(p, 'rancoeur')) { const m = camp(e, p.camp).filter(x => x.pv <= 0 && !x.larve).length; if (m > p.morts) { for (; p.morts < m; p.morts++) { p.atk += R(p.atk * p.passif.v / 100); p.recu *= 1 - p.passif.reduc / 100; } ev.push({ t: 'passif', id: p.id, quoi: 'rancoeur' }); } }
+}
+function distordre(e, pose, tour) { // Suiren : les lents passent devant
+  const x = e.dist; if (!x) return; for (const i in x.d) e.persos[i].vit -= x.d[i]; const t = tour ? x.tours - 1 : x.tours; if (!pose && !tour) return; if (t <= 0) { e.dist = null; return; }
+  const L = e.persos.filter(vivant), v = L.map(p => p.vit), s = Math.min(...v) + Math.max(...v), d = {}; for (const p of L) if (!impassible(p)) { const n = s - 2 * p.vit; if (n) { p.vit += n; d[p.id] = n; } } e.dist = { tours: t, d };
+}
+function meneur(e, ev) { // Coraline
+  for (const p of e.persos) { const q = passif(p, 'meneur'); if (!q) continue; const L = vivants(e, p.camp);
+    if (vivant(p) && !p.meneur) { p.meneur = 1; for (const x of L) x.atk = R(x.atk * (1 + q.v / 100)); ev.push({ t: 'passif', id: p.id, quoi: 'meneur' }); }
+    else if (!vivant(p) && p.meneur === 1) { p.meneur = 2; for (const x of L) { x.atk = R(x.atk / (1 + q.v / 100)); const n = -R(x.atk * q.malus / 100); x.atk += n; x.buffs.push({ t: 'stat', stat: 'atk', n, tours: dureeBien(e, x, q.tours) }); ev.push({ t: 'stat', id: x.id, stat: 'atk', plus: false }); } } }
+}
+// ---------- Chateau : effets d'etage et boss (memes nombres que TurnManager_Modes.cpp et MecaniqueBoss.cpp)
+const CYCLE = ['Feu', 'Glace', 'Eau', 'Foudre'];
+function preparerEtage(e, et) {
+  const E = camp(e, 1), nb = !et.boss ? 0 : et.boss === 'jumeaux' ? 2 : 1;
+  E.forEach((p, i) => {
+    const boss = i < nb; if (et.bonus !== undefined) p.niv = 1 + et.bonus;
+    p.pv = p.pvMax = R(p.pvMax * (et.multPV ?? 1) * (boss ? nb === 2 ? 1.6 : 2.2 : 1)); p.atk = R(p.atk * (et.multAtk ?? 1) * (boss ? 1.1 : 1)); if (boss) p.boss = true;
+    if (et.mod === 'vitesse') p.vit = R(p.vit * 1.25); if (et.mod === 'attaque') p.atk = R(p.atk * 1.2); if (et.mod === 'defense') p.def = R(p.def * 1.3); if (et.mod === 'bouclier') p.bouclier = R(p.pvMax * .2);
+  });
+  if (et.mod === 'regeneration') e.regen = 4;
+  if (!nb) return; const b = E[0];
+  e.meca = { t: et.boss === 'roi' ? 'prisme' : et.boss, roi: et.boss === 'roi', id: b.id, phase: 1, i: 0, tours: 2, compte: 4, joues: 0, charge: 0, recu: 0, tombe: 0, fragile: 0, marais: false, jumeau: nb === 2 ? E[1].id : -1, debout: [0, 0], fil: null, coups: {}, reflet: null, pret: false };
+  if (e.meca.t === 'prisme') { b.el = CYCLE[0]; e.sol = b.el; }
+  if (nb === 2) { E[0].el = 'Feu'; E[1].el = 'Glace'; }
+}
+const horloge = e => !!e.meca && e.meca.t === 'horloger', OPPOSE = { Feu: 'Eau', Eau: 'Feu', Foudre: 'Glace', Glace: 'Foudre' };
+export const seuilColosse = e => R(e.persos[e.meca.id].pvMax * .35);
+export const larves = e => e.persos.filter(p => p.larve && p.pv > 0);
+export const maledictions = e => vivants(e, 0).reduce((n, p) => n + nbMalus(p), 0);
+export const estBoss = (e, id) => !!e.meca && (id === e.meca.id || id === e.meca.jumeau);
+export const soif = e => CYCLE[e.meca.i % 4]; // l'element que le Vampire attend
+function multMeca(e, a, c) {
+  const M = e.meca, sur = estBoss(e, c.id); let m = 1;
+  if (sur && M.t === 'prisme') m = e.reagit ? 1.25 : .25;
+  if (sur && M.fragile > 0) m = 1.5;
+  if (M.t === 'sorciere' && a.id === M.id && c.camp === 0) m = 1 + .04 * maledictions(e);
+  if (sur && M.t === 'jumeaux' && e.sol === c.el) m = .3;
+  if (sur && M.t === 'reine') m = Math.max(.25, 1 - .15 * larves(e).length);
+  if (sur && M.t === 'miroir') m = Math.max(.4, 1 - .08 * (M.coups[a.id] || 0)) * (e.reagit && M.reflet && reaction(e.sol, a.el) === reaction(M.reflet.avant, M.reflet.el) ? .3 : 1);
+  if (M.phase === 3 && a.id === M.id) m *= 1.3; // le Roi enrage
+  return m;
+}
+function mecaDegats(e, c, n, ev, extra) {
+  const M = e.meca, b = e.persos[M.id];
+  if (M.t === 'colosse' && c === b && M.charge > 0 && c.pv > 0) { M.recu += e.reagit ? 2 * n : n; if (M.recu >= seuilColosse(e)) { M.charge = 0; M.tombe = 1; M.fragile = 2; ev.push({ t: 'brise', id: c.id }); } } // assez de degats pendant la charge le font tomber
+  else if (M.t === 'jumeaux' && c.pv <= 0 && estBoss(e, c.id)) { const i = c.id === M.id ? 0 : 1, x = e.persos[i ? M.id : M.jumeau]; if (vivant(x) && !M.debout[i]) { M.debout = M.debout.map((v, k) => k === i ? 2 : v); ev.push({ t: 'jumeau', id: x.id, n: 2 }); } }
+  else if (M.t === 'marionnettiste' && M.fil && n > 0 && !extra.fil && M.fil.includes(c.id)) { const x = e.persos[M.fil[0] === c.id ? M.fil[1] : M.fil[0]]; if (vivant(x)) infliger(e, x, Math.floor(n / 2), ev, { par: extra.par, fil: c.id }); } // le fil recopie la moitie du coup
+  else if (M.t === 'miroir' && c === b && n > 0 && e.persos[extra.par] && !extra.riposte) M.coups = { ...M.coups, [extra.par]: (M.coups[extra.par] || 0) + 1 };
+}
+function mecaSol(e, a, c, avant, nom, ev, el) { // ce que changer le sol fait au boss
+  const M = e.meca, b = e.persos[M.id]; if (a.camp !== 0) return;
+  if (M.t === 'horloger' && vivant(b)) {
+    if (nom === 'GEL' && c.id === M.id && !protege(c, e, el)) { M.compte = Math.min(6, M.compte + 2); ev.push({ t: 'sentence', id: b.id, n: M.compte, recule: true }); }
+    else if (avant && avant === el && M.compte > 1) { M.compte--; ev.push({ t: 'sentence', id: b.id, n: M.compte }); }
+  }
+  else if (M.t === 'sorciere') { if (e.sol && avant !== e.sol && M.marais) { M.marais = false; ev.push({ t: 'marais', id: b.id, n: 1, recule: true }); } }
+  else if (M.t === 'marionnettiste') { if (nom && M.fil) { ev.push({ t: 'filCoupe', id: b.id, ids: M.fil, recule: true }); M.fil = null; } }
+  else if (M.t === 'miroir') { if (nom) { M.reflet = { avant, el }; M.pret = true; ev.push({ t: 'reflet', id: b.id, nom }); } }
+  else if (M.t === 'reine' && nom) for (const l of larves(e)) if (l.el === OPPOSE[el]) { l.pv = 0; ev.push({ t: 'degats', id: l.id, n: l.pvMax, absorbe: 0, pv: 0, bouclier: 0, mort: true, par: a.id, reac: nom }); }
+}
+function maudire(e, p, k, ev) {
+  if (k === 3) encaisse(p, { t: 'marque', tours: dureeMal(e, p, 2), recu: 1.15, mal: true }, ev); else modifier(e, p, ['vit', 'atk', 'def'][k], -20 * (k === 0 ? leger(e, p) : 1), 2, ev);
+}
+function pondre(e, b, ev) { // la Reine : une larve, dans la place d'une morte s'il y en a une
+  const el = e.sol || b.el, v = Math.max(500, R(b.pvMax * .06)), vieille = e.persos.find(p => p.larve && p.pv <= 0), garde = e.persos.find(p => p.camp === 1 && !p.larve && p !== b) || b;
+  const n = { ...b, ...{ id: vieille ? vieille.id : e.persos.length, cle: garde.cle, nom: 'Larve', el, pv: v, pvMax: v, atk: R(b.atk * .45), def: garde.def, vit: garde.vit, boss: false, larve: true, init: 0, bouclier: 0, passif: { t: '', nom: '', desc: '' }, sorts: garde.sorts.slice(0, 1), garde: false, mult: 1, recu: 1, cd: {}, buffs: [], bonus: {}, provoque: null, charge: null, echo: null, coups: {}, rencontres: {}, touches: {}, meute: null, combo: null, phase: null, veng: 0, joues: 0, focus: null, pacte: null } };
+  e.persos[n.id] = n; ev.push({ t: 'larve', id: n.id, de: b.id });
+}
+function mecaTour(e, p, ev) { // rend vrai si le boss a deja use son tour
+  const M = e.meca, b = e.persos[M.id];
+  const sol = el => { e.sol = el; ev.push({ t: 'sol', el, de: b.id }); }, frapper = k => { for (const q of vivants(e, 0)) infliger(e, q, R(q.pvMax * k), ev, { par: b.id, boss: true }); };
+  if (M.t === 'jumeaux') { // l'un tombe, l'autre le releve deux tours plus tard
+    for (const i of [0, 1]) { const mort = e.persos[i ? M.jumeau : M.id], vif = e.persos[i ? M.id : M.jumeau]; if (p !== vif || vivant(mort) || !M.debout[i]) continue;
+      const n = M.debout[i] - 1; M.debout = M.debout.map((v, k) => k === i ? n : v); if (n > 0) { ev.push({ t: 'jumeau', id: vif.id, n }); return false; }
+      mort.buffs.forEach(x => { if (x.mal) retirer(mort, x); }); mort.buffs = mort.buffs.filter(x => !x.mal); mort.provoque = null; mort.pv = Math.max(1, R(mort.pvMax * .5)); mort.init = 0; ev.push({ t: 'debout', id: mort.id, par: vif.id, pv: mort.pv }); return true; }
+    return false;
+  }
+  if (!vivant(b)) return false;
+  if (M.roi) {
+    const k = b.pv / b.pvMax;
+    if (M.phase === 1 && k <= .66) { M.phase = 2; M.t = 'horloger'; ev.push({ t: 'phase', id: b.id, n: 2 }); sol('Eau'); }
+    else if (M.phase === 2 && k <= .33) { M.phase = 3; M.t = 'reine'; M.joues = 0; ev.push({ t: 'phase', id: b.id, n: 3 }); sol('Feu'); }
+  }
+  if (M.t === 'prisme') {
+    if (p === b) { if (--M.tours <= 0) { M.i++; M.tours = 2; b.el = CYCLE[M.i % 4]; ev.push({ t: 'carapace', id: b.id, el: b.el }); sol(b.el); } }
+    else if (p.camp === 0 && !e.sol) sol(b.el);
+    return false;
+  }
+  if (p !== b) return false;
+  if (M.t === 'horloger') {
+    if (--M.compte > 0) { ev.push({ t: 'sentence', id: b.id, n: M.compte }); return false; }
+    M.compte = 4; ev.push({ t: 'sentenceTombe', id: b.id }); frapper(.3); return true;
+  }
+  if (M.t === 'colosse') {
+    if (M.fragile > 0) M.fragile--;
+    if (M.tombe > 0) { M.tombe--; ev.push({ t: 'aTerre', id: b.id }); return true; }
+    if (M.charge > 0) { if (--M.charge > 0) { ev.push({ t: 'colosse', id: b.id, n: M.charge }); return true; } ev.push({ t: 'seisme', id: b.id }); frapper(.4); return true; }
+    if (++M.joues % 3 === 0) { M.charge = 2; M.recu = 0; ev.push({ t: 'colosse', id: b.id, n: 2 }); if (e.sol) sol(null); return true; }
+  }
+  if (M.t === 'sorciere') { // une malediction pour tous, deux si personne n'a change le sol
+    const k = Math.floor(hasard(e) * 4), k2 = (k + 1 + Math.floor(hasard(e) * 3)) % 4; ev.push({ t: 'maudit', id: b.id, n: M.marais ? 2 : 1 });
+    for (const q of vivants(e, 0)) { maudire(e, q, k, ev); if (M.marais) maudire(e, q, k2, ev); } M.marais = true;
+  }
+  if (M.t === 'marionnettiste') { const L = vivants(e, 0); if (L.length < 2) M.fil = null; else { const a = Math.floor(hasard(e) * L.length); let c = Math.floor(hasard(e) * (L.length - 1)); if (c >= a) c++; M.fil = [L[a].id, L[c].id]; ev.push({ t: 'fil', id: b.id, ids: M.fil }); } }
+  if (M.t === 'vampire') {
+    let n = 0; for (const q of vivants(e, 0)) { const x = Math.min(25, q.pc); q.pc -= x; n += x; }
+    const boit = !!e.sol && e.sol === soif(e); let g = Math.min(b.pvMax - b.pv, R(n * b.pvMax * .001)); b.pv += g; if (boit) { const h = Math.min(b.pvMax - b.pv, R(b.pvMax * .1)); b.pv += h; g += h; }
+    ev.push({ t: 'vampire', id: b.id, pc: n, boit }); if (g > 0) ev.push({ t: 'soin', id: b.id, n: g, pv: b.pv }); if (boit) sol(null); M.i++;
+  }
+  if (M.t === 'reine' && ++M.joues % 2 === 1) { let n = 0; for (let k = 0; k < 2 && larves(e).length < 4; k++) { pondre(e, b, ev); n++; } if (n) return true; }
+  if (M.t === 'miroir' && M.pret) { // il rejoue la derniere reaction du joueur
+    const L = vivants(e, 0); M.pret = false; if (L.length) { const sien = b.el, c = L[Math.floor(hasard(e) * L.length)]; e.sol = M.reflet.avant; b.el = M.reflet.el; ev.push({ t: 'refletJoue', id: b.id, c: c.id }); reagir(e, b, c, ev); b.el = sien; }
+  }
+  return false;
+}
+function meute(e, ev) { // Ulrika : recalcule a chaque tour, l'equipe vivante peut changer
+  for (const p of e.persos) {
+    const q = passif(p, 'meute'); if (!q) continue; const m = p.meute;
+    if (m) { p.atk -= m.atk; p.def -= m.def; p.vit -= m.vit; for (const i in m.eq) e.persos[i].atk -= m.eq[i]; p.meute = null; }
+    const L = vivants(e, p.camp); if (!vivant(p) || L.some(x => x.el !== p.el)) continue;
+    const n = p.meute = { eq: {} }; for (const s of ['atk', 'def', 'vit']) { n[s] = R(p[s] * q.v / 100); p[s] += n[s]; }
+    for (const x of L) if (x !== p) { n.eq[x.id] = R(x.atk * q.equipe / 100); x.atk += n.eq[x.id]; }
+    if (!m) ev.push({ t: 'passif', id: p.id, quoi: 'meute' });
+  }
+}
+function phase(p, ev) { // Zephyrine : fort au debut, faible ensuite
+  const q = passif(p, 'debutFort'); if (!q) return;
+  const d = p.phase || { atk: 0, def: 0, vit: 0, pvMax: 0 }, fort = p.joues < q.tours, k = (fort ? q.v : -q.malus) / 100, n = {};
+  for (const x of ['atk', 'def', 'vit', 'pvMax']) { p[x] -= d[x]; n[x] = R(p[x] * k); p[x] += n[x]; }
+  p.phase = n; p.pv = Math.min(p.pv, p.pvMax);
+  if (fort || p.joues === q.tours) ev.push({ t: 'passif', id: p.id, quoi: fort ? 'fort' : 'faible', pv: p.pv });
+}
+
+// Ordre des prochains tours, sans rien changer.
+export function ordre(e, n = 8) {
+  const L = e.persos.filter(vivant).map(p => ({ id: p.id, camp: p.camp, i: p.id === e.actif ? 0 : p.init, v: Math.max(1, p.vit) })), O = e.actif >= 0 ? [e.actif] : []; let main = e.main;
+  while (O.length < n && L.length) {
+    const a = Math.min(...L.map(q => Math.max(0, SEUIL - q.i) / q.v)); let m = null;
+    for (const q of L) { q.i += a * q.v; if (q.i >= 99.99 && (!m || devant(q, m, q.i, m.i, main))) m = q; }
+    if (L.some(q => q.camp !== m.camp && Math.abs(q.i - m.i) < 1e-6)) main = 1 - m.camp;
+    O.push(m.id); m.i = 0;
+  }
+  return O;
+}
+
+// Ce que l'action va faire, pour l'apercu a l'ecran. Rend { degats: {id: n}, reaction, symboles: {id: nom} }
+export function apercu(e, x) {
+  const a = e.persos[e.actif], s = x.s >= 0 ? a.sorts[x.s] : null, c = e.persos[x.c], r = { degats: {}, reaction: '', voile: false };
+  if (x.s === -2 || viseAllie(s)) return r;
+  r.voile = voilee(e, c, s) && !(s && s.eff === 'charge');
+  const f = copier(e); f.fin = -1;
+  if (s && s.eff !== 'charge') { r.reaction = reactionDe(e, a, s); r.vide = !!e.sol && !solVerrouille(e) && (s.eff === 'fission' || e.sol === elSort(a, s)); }
+  if (s && s.eff === 'charge') { r.degats[c.id] = R(estimer(e, a, c, s.pui / 10 * s.v)); r.plusTard = true; return r; }
+  const N = 24, S = {};
+  for (let i = 0; i < N; i++) { const g = copier(e); g.rng = i * 977 + 5; for (const v of jouer(g, x)) if (v.t === 'degats') S[v.id] = (S[v.id] || 0) + v.n + v.absorbe; }
+  for (const k in S) r.degats[k] = R(S[k] / N);
+  return r;
+}
+
+// ---------- IA : essaie chaque action, joue la suite au reflexe, garde la meilleure (hasard a part : ne touche pas etat.rng)
+function reflexe(e, h) { // coup rapide et raisonnable
+  const p = e.persos[e.actif], L = actions(e, p);
+  if (h() < 0.15) return L[Math.floor(h() * L.length)];
+  let m = L[0], mv = -1e9;
+  for (const x of L) {
+    const s = x.s >= 0 ? p.sorts[x.s] : null, c = e.persos[x.c]; let v; e.reagit = !!(s && reactionDe(e, p, s));
+    if (x.s === -2) v = p.pv < p.pvMax * .25 ? .25 : .02;
+    else if (viseAllie(s)) {
+      const frappe = q => q.atk / 1100 * (q.double ? .3 : 1), r = c.pv / c.pvMax;
+      if (s.eff === 'bouclier') v = c.bouclier > 0 ? 0 : .55 * (1.2 - r); else if (s.eff === 'absorption') v = c.absorbe ? 0 : .5 * (1.25 - r);
+      else if (NOMSTAT[s.eff]) v = c.buffs.some(b => b.stat === NOMSTAT[s.eff] && b.n > 0) ? 0 : .15 + .35 * c.atk / 1100;
+      else if (s.eff === 'celerite') v = c.init > 70 ? 0 : (1 - Math.max(0, c.init) / 100) * frappe(c) * .8; else if (s.eff === 'verrou') v = solVerrouille(e) ? 0 : .12 * e.persos.reduce((n, q) => n + (q.pv > 0 && reaction(e.sol, q.el) ? q.camp === p.camp ? 1 : -1 : 0), 0);
+      else if (s.eff === 'posture') v = .4 + .3 * r; else if (s.eff === 'rempart') v = .11 * vivants(e, p.camp).filter(q => !q.buffs.some(b => b.t === 'rempart')).length; else if (s.eff === 'distorsion') v = e.dist ? 0 : .3; else if (s.eff === 'reserve') v = c.reserve ? 0 : .3 * frappe(c) + .1; else if (s.eff === 'lien') v = e.liens.length ? 0 : .25;
+      else if (s.eff === 'reinit') v = .12 * vivants(e, p.camp).filter(q => Object.keys(q.cd).length).length; else if (s.eff === 'pacte') v = c.pacte ? 0 : .2 + .4 * c.atk / 1100; else v = vivants(e, p.camp).reduce((n, q) => n + (q.double ? 0 : .22), 0);
+    }
+    else {
+      let mult = s ? s.pui / 10 : 1;
+      if (s) { if (s.eff === 'amplificateur' && !e.sol || s.eff === 'fission' && e.sol) mult *= 1 + 2 * s.v / 100; if (s.eff === 'coupDeGrace' && c.pv / c.pvMax * 100 < s.seuil) mult *= s.v; if (s.eff === 'echo') mult *= 1.6; if (s.eff === 'chaine') mult *= 1.8;
+        if (s.eff === 'charge') mult *= s.v * .5; if (s.eff === 'renversement') mult *= 1 + Math.max(0, c.init) * s.v / 100; if (s.eff === 'surcharge') mult *= 1 + (p.pc - s.cout) * s.v / 100; if (s.eff === 'rites') mult *= 1 + camp(e, p.camp).filter(x => x.pv <= 0).length * s.v / 100; if (s.eff === 'vengeance') mult *= 1 + p.veng * s.v / 100; }
+      const cs = s && s.aoe ? vivants(e, c.camp) : [c]; v = 0;
+      for (const t of cs) { const d = mult > 0 ? estimer(e, s && s.eff === 'miroir' ? t : p, t, mult, s && s.perce) * (p.double ? 1.9 : 1) : 0; v += Math.min(d, t.pv + t.bouclier) / t.pvMax + (d >= t.pv + t.bouclier ? .5 : 0); }
+      if (s) { const n = reactionDe(e, p, s); if (n && s.eff !== 'charge') v += (n === 'EXPLOSION' ? .2 : n === 'ÉLECTROCUTION' ? .08 * vivants(e, c.camp).length : .14) * (s.eff === 'detonation' ? 1.5 : 1); if (s.eff === 'provocation') v += .15; if (s.eff === 'raffle') v += .15; if (s.eff === 'marque') v += c.buffs.some(b => b.t === 'marque') ? 0 : .25; if (s.eff === 'silence') v += muet(c) ? 0 : .3 * c.atk / 600; if (s.eff === 'bombe') v = vivants(e, c.camp).reduce((n, t) => n + (t.buffs.some(b => b.t === 'bombe') ? 0 : Math.min(.35, s.deg / t.pvMax)), 0); if (s.eff === 'contagion') v += nbMalus(c) * .12; if (NOMSTAT[s.eff]) v += c.buffs.some(b => b.mal && b.stat === NOMSTAT[s.eff]) ? 0 : .3 * c.atk / 600; }
+      if (c.posture) v *= .55; if (c.absorbe) v *= x.s === -1 ? .8 : .2;
+    }
+    v *= .9 + .2 * h(); if (v > mv) { mv = v; m = x; }
+  }
+  e.reagit = false; return m;
+}
+function valeur(e, c) {
+  if (e.fin >= 0) return e.fin === c ? 1 : e.fin === 2 ? .5 : 0;
+  const V = [0, 0]; for (const p of e.persos) if (p.pv > 0) V[p.camp] += p.larve ? .12 : .35 + .65 * Math.min(1.2, (p.pv + p.bouclier) / p.pvMax);
+  return 1 / (1 + Math.exp(-7 * (V[c] - V[1 - c]) / (V[0] + V[1])));
+}
+// force : 0 = debutant (coup au reflexe), sinon nombre d'essais. ms : temps maximum.
+export function choisirIA(e, force = 400, ms = 250) {
+  let g = (Math.random() * 1e9) | 0; const hs = { rng: g }, h = () => hasard(hs);
+  const L = actions(e, e.persos[e.actif]), moi = e.persos[e.actif].camp;
+  if (!force) return reflexe(e, h);
+  if (L.length === 1) return L[0];
+  const T = L.map(x => ({ x, n: 0, g: 0 })), fin = performance.now() + ms;
+  for (let i = 0; i < force && (i < L.length || performance.now() < fin); i++) {
+    let b = T[i]; if (i >= T.length) { let m = -1; for (const t of T) { const u = t.g / t.n + .35 * Math.sqrt(Math.log(i) / t.n); if (u > m) { m = u; b = t; } } }
+    const f = copier(e); f.rng = (h() * 1e9) | 0; jouer(f, b.x); suivant(f);
+    for (let k = 0; k < 10 && f.fin < 0; k++) { jouer(f, reflexe(f, h)); suivant(f); }
+    b.n++; b.g += valeur(f, moi);
+  }
+  return T.reduce((m, t) => t.n > m.n ? t : m).x;
+}

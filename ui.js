@@ -1,0 +1,29 @@
+// Petites briques communes a tous les ecrans, dans le style « Coupure » du jeu PC.
+import { son } from './son.js';
+export const $ = (s, o = document) => o.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const nb = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' '), pl = (n, s = 's') => n > 1 ? s : '';
+export const COULE = { Feu: '#f2884c', Eau: '#6fb4f2', Foudre: '#ffe45c', Glace: '#b4ecfa' }, COULRA = { SSR: '#ffcf1a', SR: '#b26bff', R: '#5da9e9' };
+export const ROLES = { attaquant: ['ATQ', 'Attaquant', '#ff8d74'], tank: ['TANK', 'Tank', '#8fc3f0'], soutien: ['SOUT', 'Soutien', '#8ff0b0'], controle: ['CTRL', 'Contrôle', '#d3b4ff'] };
+export const portrait = c => `portraits/${c.toLowerCase()}.webp`;
+const bout = (a, v) => a ? ` data-a="${a}"${v !== undefined ? ` data-v="${esc(v)}"` : ''}` : '';
+// lame : le bouton penche. o = { v, sous, cls, off, h, t (taille du texte en rem), aide }
+export const lame = (a, texte, o = {}) => `<button class="lame ${o.cls || ''}"${bout(a, o.v)}${o.off ? ' aria-disabled="true"' : ''}${o.aide ? ` title="${esc(o.aide)}"` : ''}${o.nom ? ` aria-label="${esc(o.nom)}"` : ''} style="${o.h ? `--h:${o.h};` : ''}${o.t ? `--t:${o.t}` : ''}"><b>${texte}</b>${o.sous ? `<small>${o.sous}</small>` : ''}</button>`;
+export const puce = (a, texte, o = {}) => `<button class="puce ${o.cls || ''}"${bout(a, o.v)}${o.on ? ' aria-pressed="true"' : ''}${o.c ? ` style="color:${o.c}"` : ''}>${texte}</button>`;
+// tuile : portrait a droite, texte a gauche. haute : grand portrait plein cadre
+export const tuile = (a, o) => `<${a ? 'button' : 'div'} class="tuile ${o.cls || ''}"${bout(a, o.v)} style="--im:url(${portrait(o.img)});${o.pos ? `--pos:${o.pos};` : ''}"><i class="im"></i><span>${o.etiq ? `<em${o.ce ? ` style="color:${o.ce}"` : ''}>${o.etiq}</em>` : ''}<b>${o.titre}</b>${o.sous ? `<small>${o.sous}</small>` : ''}</span></${a ? 'button' : 'div'}>`;
+export const barre = (k, c = '#ffcf1a') => `<i class="barre"><i style="width:${Math.max(0, Math.min(1, k)) * 100}%;background:${c}"></i></i>`;
+export const seg = (n, max) => `<i class="seg">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</i>`;
+export const carte = (D, n, o = {}) => { const d = D.persos[n], r = ROLES[d.role]; return `<${o.a ? 'button' : 'div'} class="carte ${o.cls || ''}"${bout(o.a, n)} data-perso="${n}" style="--ce:${COULE[o.el || d.el]};background-image:url(${portrait(n)})" aria-label="${esc(d.nom)}"${o.on ? ' aria-pressed="true"' : ''}><u><s style="background:${COULRA[d.rarete]}">${d.rarete}</s><s style="color:${r[2]}">${r[0]}</s></u>${o.bande ? `<q style="background:${o.cb || '#000c'}">${o.bande}</q>` : ''}<span>${o.coin ? `<em${o.cc ? ` style="color:${o.cc}"` : ''}>${o.coin}</em>` : ''}<b>${esc(d.nom)}</b></span></${o.a ? 'button' : 'div'}>`; };
+export const deRole = d => `${ROLES[d.role][1].toUpperCase()}  ·  ${d.el.toUpperCase()}`;
+// titre en lettres decoupees : la premiere sur un bloc jaune, une ou deux autres sur du papier
+export function decoupe(texte) {
+  let g = 7; for (const c of texte) g = (g * 31 + c.charCodeAt(0)) >>> 0; const r = () => (g = (Math.imul(g, 1103515245) + 12345) >>> 0) / 4294967296, L = [...texte], lettres = L.map((c, i) => i).filter(i => i && L[i] !== ' '), pap = new Set([lettres[Math.floor(r() * lettres.length)]]); if (L.length > 7) pap.add(lettres[Math.floor(r() * lettres.length)]);
+  return `<h1 class="decoupe" aria-label="${esc(texte)}">` + L.map((c, i) => c === ' ' ? '<i class="vide"></i>' : `<i aria-hidden="true" class="${i ? pap.has(i) ? 'pap' : '' : 'jau'}" style="--r:${((r() - .5) * 9).toFixed(1)}deg;--y:${((r() - .5) * .28).toFixed(2)}rem;--s:${(i ? .92 + r() * .16 : 1.16).toFixed(2)}">${c}</i>`).join('') + '</h1>';
+}
+let zone = null, file = [], enCours = false;
+export function notifier(texte, c = '#ffcf1a') { zone ||= $('#notifs'); if (file.some(f => f[0] === texte)) return; file.push([texte, c]); if (!enCours) suivante(); }
+async function suivante() { const f = file[0]; if (!f) return void (enCours = false); enCours = true; const d = document.createElement('div'); d.className = 'notif'; d.style.setProperty('--c', f[1]); d.innerHTML = `<span>${esc(f[0])}</span>`; d.setAttribute('role', 'status'); zone.append(d); son('son_notif', 0); await new Promise(r => setTimeout(r, 2700)); d.classList.add('sort'); await new Promise(r => setTimeout(r, 300)); d.remove(); file.shift(); suivante(); }
+// une fenetre par-dessus tout : renvoie la valeur du bouton choisi, ou null
+export function dialogue(html, boutons = [['ok', 'OK', 'or']]) { return new Promise(r => { const f = $('#fiche'); f.className = 'boite'; f.innerHTML = html + `<div class="bts">${boutons.map(([v, t, c]) => lame('', t, { cls: (c || '') + ' b_' + v, h: 5.4, t: 2.4 })).join('')}</div>`; let v = null; for (const [k] of boutons) f.querySelector('.b_' + k).onclick = () => { v = k; f.close(); }; f.onclick = null; f.addEventListener('close', () => r(v), { once: true }); f.showModal(); }); }
+export const taille = () => { const p = innerHeight < 560; document.documentElement.classList.toggle('petit', p); document.documentElement.style.fontSize = Math.max(5, p ? Math.min(innerHeight / 46, innerWidth / 88) : Math.min(innerHeight / 72, innerWidth / 128)) + 'px'; };
+addEventListener('resize', taille); taille();

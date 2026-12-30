@@ -1,0 +1,13 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0e0d0c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>Ascendance</title>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="combat.css"></head>
+<body data-ecran="charge"><canvas id="toile" aria-label="Ascendance"></canvas>
+<main id="hub"></main><main id="draft"></main>
+<section id="combat"><div id="bandes" aria-hidden="true"><i></i><i></i></div><div id="plaques"></div><div id="chiffres" aria-hidden="true"></div>
+<header id="ordre" aria-label="Prochains tours"></header><button id="vitesse" aria-label="Vitesse du combat"></button>
+<nav id="coin"><button class="lame c" id="bMenu"><b>MENU</b></button><button class="lame c" id="bJournal" aria-expanded="false"><b>JOURNAL &nbsp;+</b></button><button class="lame c" id="bReac" aria-expanded="false"><b>RÉACTIONS &nbsp;+</b></button></nav><div id="journal" data-scroll hidden></div><div id="table" hidden></div>
+<div id="bossb" hidden></div><div id="temps" hidden role="timer"><i></i><b></b><i></i></div><div id="consigne" role="status"></div><div id="cartes" role="status"></div>
+<section id="actif"></section><nav id="cmd" aria-label="Actions"></nav><div id="prev" hidden role="status"></div><div id="annonce" hidden></div><div id="sous" hidden></div><div id="emotes" aria-label="Émotes"></div></section>
+<main id="film"></main><main id="versus"></main><main id="fin"></main><div id="coupure" hidden role="status">Connexion perdue <span></span></div>
+<div id="charge"><b>ASCENDANCE</b><div><i></i></div><small></small></div><div id="volet" aria-hidden="true"><i></i><u></u></div><div id="notifs"></div><dialog id="fiche"></dialog>
+<div id="tourne" aria-label="Tourne ton téléphone"><svg viewBox="0 0 64 64" width="110"><rect x="21" y="8" width="22" height="42" rx="3" fill="none" stroke="#ece5d6" stroke-width="4"/><path d="M50 30a20 20 0 0 1-14 26M36 56l8-4M36 56l6 6" stroke="#ffcf1a" stroke-width="4" fill="none"/></svg></div>
+<script type="module" src="jeu.js"></script></body></html>
