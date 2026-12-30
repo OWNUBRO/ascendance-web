@@ -1,0 +1,79 @@
+# Ascendance, version web
+
+Jeu de combat au tour par tour, 4 contre 4, en three.js sans étape de construction. C'est le portage du jeu Unreal du même nom, pour téléphone et PC. Le but : le même jeu que sur PC, complet et soigné.
+
+Site : https://ownubro.github.io/ascendance-web/ . GitHub Pages sert la branche `main`, à la racine. Une modif est en ligne 1 à 2 minutes après son arrivée sur `main`.
+
+## Parler à la personne
+
+- En français, réponses courtes, phrases simples, peu de parenthèses. Elle lit sur téléphone.
+- Si elle pose une question, y répondre d'abord, avant de coder.
+- Dire clairement ce qui n'a pas été testé. Ne jamais présenter comme fini quelque chose de moche ou d'inachevé.
+
+## Faire une modif, de la demande au site
+
+1. Lire le code touché, faire le plus petit changement complet.
+2. Lancer tous les tests : `for f in *.test.mjs; do node $f || echo "ECHEC $f"; done`. Chacun doit sortir avec le code 0. `node --check fichier.js` pour la syntaxe.
+3. Si un navigateur est disponible, regarder le résultat : `python3 -m http.server 8123`, puis `http://localhost:8123/?j=essai&petit`. `?j=nom` ouvre un profil d'essai, `&petit` force l'affichage téléphone, `&local` coupe le serveur, `&page=options` ouvre une page, `&tuto` lance le tutoriel. Taille de téléphone : 844×390.
+4. Commit en français, sans ligne « Co-Authored-By ». Si `main` n'accepte pas l'envoi direct, ouvrir une pull request et dire à la personne : « appuie sur Merge dans GitHub, le site sera à jour 2 minutes après ». Sans cette étape, rien ne change sur le site : le lui rappeler.
+5. Lui dire de recharger la page. Le navigateur peut garder l'ancienne version jusqu'à 10 minutes.
+
+## Ce qu'il ne faut pas faire
+
+- Ne pas changer l'équilibrage ni les règles de combat sans qu'elle le demande : elle fait l'équilibrage elle-même.
+- Les règles doivent rester les mêmes que sur le jeu PC, dont le code C++ n'est **pas** dans ce dépôt. Si une demande change une règle, la faire ici, l'ajouter dans « À reporter sur PC » en bas de ce fichier, et le lui dire.
+- Dépôt **public** : jamais de mot de passe, de clé secrète, ni d'information personnelle. `relais.json` contient une clé publiable, faite pour être publique : la laisser telle quelle, ne jamais la remplacer par une clé `secret` ou `service_role`.
+- Ne pas supprimer ni remplacer `persos/`, `arenes/`, `fx/`, `sons/`, `portraits/` : ces fichiers viennent d'Unreal et de Blender, sur le PC, et ne peuvent pas être refaits ici.
+- `partitions.js` et `matieres_fx.js` sont générés depuis le C++ : ne pas les modifier à la main.
+- Beaucoup de lignes sont très longues : jamais de commentaire `//` au milieu d'une ligne, utiliser `/* */`.
+- Le sol est un simple cercle de la couleur de l'élément. Pas de lave, de vagues ni de sceau : c'est son choix.
+- Ne jamais charger les 48 modèles lourds dans une même page.
+- Tout texte venu d'un autre joueur, pseudo ou classement, passe par `esc()`.
+
+## Où est quoi
+
+| Fichier | Rôle |
+|---|---|
+| `data.json` | Les 48 persos : stats, sorts, passifs, textes |
+| `regles.js` | Toutes les règles de combat et l'IA, sans affichage |
+| `chateau.js`, `expedition.js`, `draft.js`, `tutoriel.js` | Les modes de jeu |
+| `profil.js` | Gemmes, tickets, invocations, niveaux, missions |
+| `compte.js` | Comptes, sauvegarde en ligne, classement |
+| `reseau.js` | PvP par code |
+| `jeu.js` | Relie tout, démarre le jeu |
+| `hub.js`, `page_draft.js`, `ui.js`, `style.css` | Menus |
+| `hud.js`, `combat.css` | Écran de combat |
+| `combat.js`, `scene.js`, `persos3d.js`, `themes.js`, `vitrine.js`, `film.js` | La 3D : combat, décor, persos, invocation |
+| `effets.js`, `effets_jeu.js`, `moteur_fx.js`, `son.js` | Effets et sons |
+| `banc.js` | Essais dans la console : `await import('./banc.js')`, puis `banc.lancer(equipe, equipe)`, `banc.tout(noms)` |
+
+## Règles du sol, décidées le 2026-12-30
+
+Un seul élément au sol, partagé par les deux équipes. Un sort offensif réagit avec lui puis pose le sien. L'attaque simple n'y touche pas.
+
+- Même élément que le sol : pas de réaction, le sol se vide.
+- Vapeur, Feu et Eau : la prochaine attaque contre l'équipe fait moitié moins de dégâts. Ne plus proposer de réaction qui annule un tour adverse.
+- Amplificateur : +60 % si le sol est vide. Fission : +80 % s'il y a un élément, l'avale, ne réagit pas. Détonation : sa réaction est 50 % plus forte. Verrou, de Sybille et d'Edvard : l'élément ne bouge plus pendant 2 tours, les réactions marchent toujours.
+
+En PvP, deux joueurs doivent avoir exactement les mêmes `regles.js` et `data.json`. Après un changement, les deux rechargent la page.
+
+## Comptes et serveur
+
+Supabase, commun avec le jeu PC : mêmes pseudos et mots de passe, mais la partie web est dans la table `profils_web`, jamais dans `profils`, qui est celle du PC. Chaque joueur n'accède qu'à ses lignes. Les tests utilisent `faux_serveur.mjs` : ne pas créer de compte sur le vrai serveur pour un essai.
+
+Claude n'a pas d'accès administrateur. Pour donner des gemmes, la personne colle ceci dans Supabase, SQL Editor, en mettant le bon pseudo et le bon nombre :
+
+```sql
+update public.profils_web
+set quand = t.q,
+    sauvegarde = sauvegarde || jsonb_build_object('gemmes', (sauvegarde->>'gemmes')::int + 50000, 'quand', t.q)
+from (select (extract(epoch from now()) * 1000)::bigint as q) t
+where lower(pseudo) = lower('TON_PSEUDO')
+returning pseudo, sauvegarde->>'gemmes' as gemmes;
+```
+
+Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` partout.
+
+## À reporter sur PC
+
+Rien pour l'instant.

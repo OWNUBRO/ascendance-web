@@ -1,0 +1,6 @@
+import fs from 'node:fs'; import assert from 'node:assert/strict'; import * as G from './regles.js'; import { EQ_TUTO, ETAGE_TUTO, ETAPES, preparerEtape, coupEcrit } from './tutoriel.js';
+const D = JSON.parse(fs.readFileSync('data.json')), attendu = ['', '', 'EXPLOSION', 'ÉLECTROCUTION', 'GEL', 'CHOC THERMIQUE', 'VAPEUR', '', '']; let gagnes = 0;
+for (let g = 0; g < 200; g++) { const e = G.creer(D, EQ_TUTO, g, ETAGE_TUTO);
+  ETAPES.forEach((_, i) => { preparerEtape(e, i); G.suivant(e); const x = coupEcrit(e, i); assert.equal(e.actif, x.qui, 'etape ' + (i + 1)); assert.ok(G.valide(e, x), 'coup permis ' + (i + 1)); const ev = G.jouer(e, x); assert.equal(ev.find(v => v.t === 'reaction')?.nom || '', attendu[i], 'etape ' + (i + 1)); assert.ok(e.persos.every(p => p.pv > 0), `graine ${g} : mort a l'etape ${i + 1} ` + e.persos.filter(p => p.pv <= 0).map(p => p.nom)); if (i === 7) assert.ok(ev.some(v => v.t === 'voile')); if (i === 8) assert.equal(e.sol, null, 'le sol se vide'); });
+  e.tuto = false; while (e.fin < 0) { G.suivant(e); if (e.fin < 0) G.jouer(e, G.choisirIA(e, 0)); } gagnes += e.fin === 0; }
+assert.ok(gagnes > 180, 'la suite doit rester facile : ' + gagnes); console.log('tutoriel ok, 200 parties, suite gagnee', gagnes);
