@@ -189,7 +189,7 @@ $('#emotes').innerHTML = EMOTES.map((e, i) => `<button data-i="${i}" aria-label=
 
 // ---------- depart
 for (const n of ['pointerdown', 'keydown']) addEventListener(n, reveiller, { passive: true });
-S.boucle(dt => { if (S.vue === V) V.avancer(dt); F.avancer(dt); Film.avancer(dt); if (E && !enPause) C.avancer(dt); H.avancer(); dessinerChrono(); });
+S.boucle(dt => { if (S.vue === V) V.avancer(dt); F.avancer(dt); Film.avancer(dt); if (E && !enPause && (duel || !$('#fiche').open)) C.avancer(dt); H.avancer(); dessinerChrono(); });
 progres(1); const reprise = relais && memoire.lire(); window.J = { D, P, C, S, G, V, F, H, hub, jeu, compte, synchro, combat, finir, get E() { return E; }, get M() { return M; }, get duel() { return duel; } };
 if (compte.connecte) await Promise.race([synchro.maintenant(), dormir(5000)]);
 if (!P.p.cree && !q.has('j')) hub.aller('pseudo'); else { if (!P.p.cree) P.commencer('Joueur ' + q.get('j')); if (reprise?.lien?.pair) { await hub.aller('pvp'); const d = ouvrirDuel(reprise.code, reprise.hote, reprise); d.equipe = d.m.secret ? JSON.parse(d.m.secret)[0] : null; await choisir(); if (d.lien.aRejouer() && d.lien.sortis.at(-1)) reprendreManche(d); } else if (relais && q.has('d')) { await hub.aller('pvp'); jeu.rejoindre(R.nettoyer(q.get('d'))); } else if (q.has('tuto')) jeu.tuto(); else if (q.has('etage')) jeu.etage(+q.get('etage')); else { await hub.aller(q.get('page') || 'accueil'); accueillir(); } }

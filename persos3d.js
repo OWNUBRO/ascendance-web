@@ -145,7 +145,7 @@ function fusionner(gltf, M) {
 const palette = m => /Palette/.test(m?.name || '');
 const cache = {};
 export const reglage = { suffixe: '' }; // '_l' : modeles legers pour telephone
-export function charger(cle, progres) { return cache[cle] ??= chargeur.loadAsync(`persos/${cle.toLowerCase()}${reglage.suffixe}.glb`, progres); }
+export function charger(cle, progres) { return cache[cle] ??= chargeur.loadAsync(`persos/${cle.toLowerCase()}${reglage.suffixe}.glb`, progres).catch(e => { delete cache[cle]; throw e; }); /* un echec n'est pas garde : on pourra reessayer */ }
 
 export class Perso3D {
   // infos = data.json persos[cle] : el, neuf, clips { nom: { duree, impact } }, mines { clip: { mine: [[image, poids]] } }

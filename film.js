@@ -4,13 +4,13 @@ import { charger } from './persos3d.js';
 import { son, voix, musique } from './son.js';
 const RANG = { R: 0, SR: 1, SSR: 2 }, dormir = ms => new Promise(r => setTimeout(r, ms));
 export function creerFilm({ D, V, F, S }) {
-  const z = $('#film'); let appui = null, saute = false, lance = -1; const d = n => D.persos[n], rar = r => d(r.n).rarete;
-  z.addEventListener('click', e => { if (e.target.closest('.passer')) { saute = true; son('son_retour', .5); } const f = appui; appui = null; f?.(); });
-  addEventListener('keydown', e => { if (document.body.dataset.ecran !== 'film' || z.classList.contains('bilan')) return; if (e.key === 'Escape') saute = true; if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); const f = appui; appui = null; f?.(); } });
+  const z = $('#film'); let appui = null, saute = false, saut = null, sauter = null, lance = -1; const armer = () => { saute = false; saut = new Promise(r => { sauter = () => { saute = true; r(null); }; }); }, ou = x => Promise.race([x, saut]); /* PASSER coupe aussi une attente de chargement */ const d = n => D.persos[n], rar = r => d(r.n).rarete;
+  z.addEventListener('click', e => { if (e.target.closest('.passer')) { sauter?.(); son('son_retour', .5); } const f = appui; appui = null; f?.(); });
+  addEventListener('keydown', e => { if (document.body.dataset.ecran !== 'film' || z.classList.contains('bilan')) return; if (e.key === 'Escape') sauter?.(); if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); const f = appui; appui = null; f?.(); } });
   const attendre = ms => new Promise(r => { appui = r; if (ms) setTimeout(() => { if (appui === r) appui = null; r(); }, ms); });
   const etat = r => r.vedette ? 'TA VEDETTE EST LÀ !' : r.neuf ? 'NOUVEAU' : r.rendu ? `PASSIF AU MAXIMUM  ·  +${r.rendu} GEMMES` : `DOUBLON ${r.dup}/5  ·  PASSIF +${r.dup * 10} %`;
   async function reveler(r, i, nbT) {
-    const p = d(r.n), q = p.rarete, c = COULRA[q]; V.mode = ''; const X = await V.un(r.n, { ou: .3, mot: p.nom.toUpperCase(), el: q, geste: '', silhouette: true }); S.vue = V; const num = nbT > 1 ? `<div class="num">${i + 1} / ${nbT}</div>` : '', pass = `<div class="passer">${lame('', 'PASSER', { h: 5, t: 2, cls: 'n' })}</div>`;
+    const p = d(r.n), q = p.rarete, c = COULRA[q]; V.mode = ''; const X = await ou(V.un(r.n, { ou: .3, mot: p.nom.toUpperCase(), el: q, geste: '', silhouette: true }).catch(() => null)); if (saute) return; if (!X) V.vider(); /* modele introuvable : le nom s'affiche quand meme */ S.vue = V; const num = nbT > 1 ? `<div class="num">${i + 1} / ${nbT}</div>` : '', pass = `<div class="passer">${lame('', 'PASSER', { h: 5, t: 2, cls: 'n' })}</div>`;
     z.innerHTML = `<div class="coupe"><i></i><i></i></div><div class="haute"></div><div class="basse"></div>${num}${pass}`; if (X?.clips.aoe) X.jouer('aoe', { fondu: 0 }); son(q === 'SSR' ? 'son_cartessr' : q === 'SR' ? 'son_cartesr' : 'son_carte', .8); await attendre(q === 'R' ? 520 : 900);
     if (!saute && X) { X.u.uTeinte.value.setScalar(1); X.u.uFlash.value = 1; V.fx.secousse = q === 'SSR' ? .5 : .2; V.fx.eclats(X.racine.position.clone().setY(1), p.el, q === 'SSR' ? 30 : 14); son('son_impact', .5); }
     if (X) X.u.uTeinte.value.setScalar(1); const conf = q === 'SSR' || r.vedette ? 46 : r.neuf ? 18 : 0;
@@ -23,9 +23,9 @@ export function creerFilm({ D, V, F, S }) {
     return new Promise(r => { $('.fr', z).onclick = () => { son('son_retour', .6); r(false); }; $('.fe', z).onclick = () => { if (e.r) return son('son_erreur', .5); son('son_confirmation', .6); r(true); }; });
   }
   async function film(R, encore) {
-    saute = false; z.className = ''; z.innerHTML = `<div class="haute"></div><div class="basse"></div><div class="passer">${lame('', 'PASSER', { h: 5, t: 2, cls: 'n' })}</div>`; document.body.dataset.ecran = 'film'; musique('mus_invocation'); const prets = Promise.all([...new Set(R.map(r => r.n))].map(n => charger(n)));
-    F.u.uRang.value = Math.max(...R.map(r => RANG[rar(r)])); F.u.uT.value = 0; lance = 0; S.vue = F.film; son('son_invocationlance', .8); await attendre(2020); lance = -1; F.u.uT.value = 2.02; await prets;
-    for (let i = 0; i < R.length && !saute; i++) await reveler(R[i], i, R.length); if (saute && R.length === 1) { saute = false; await reveler(R[0], 0, 1); }
+    armer(); z.className = ''; z.innerHTML = `<div class="haute"></div><div class="basse"></div><div class="passer">${lame('', 'PASSER', { h: 5, t: 2, cls: 'n' })}</div>`; document.body.dataset.ecran = 'film'; musique('mus_invocation'); const prets = Promise.all([...new Set(R.map(r => r.n))].map(n => charger(n).catch(() => null)));
+    F.u.uRang.value = Math.max(...R.map(r => RANG[rar(r)])); F.u.uT.value = 0; lance = 0; S.vue = F.film; son('son_invocationlance', .8); await attendre(2020); lance = -1; F.u.uT.value = 2.02; const att = setTimeout(() => z.insertAdjacentHTML('beforeend', '<div class="suite" role="status">CHARGEMENT…</div>'), 400); await ou(prets); clearTimeout(att);
+    for (let i = 0; i < R.length && !saute; i++) await reveler(R[i], i, R.length); if (saute && R.length === 1) { armer(); await reveler(R[0], 0, 1); }
     return R.length > 1 ? bilan(R, encore) : false;
   }
   return { film, avancer(dt) { if (lance >= 0) { lance += dt; F.u.uT.value = Math.min(2.02, lance); } } };

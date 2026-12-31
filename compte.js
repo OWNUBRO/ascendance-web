@@ -13,12 +13,12 @@ export function creerCompte(relais, stock, appel = (...a) => fetch(...a)) {
   async function brut(verbe, chemin, corps, tetes = {}) {
     try { const r = await appel(relais.url + chemin, { method: verbe, headers: { apikey: relais.cle, ...JSON_, ...tetes }, body: corps && JSON.stringify(corps), signal: AbortSignal.timeout(12000) }); const t = await r.text(); let c = null; try { c = JSON.parse(t); } catch { /* reponse vide */ } return { ok: r.ok, code: r.status, c }; } catch { return { ok: false, code: 0 }; }
   }
-  async function ouvrir(chemin, corps) { const r = await brut('POST', chemin, corps); if (!r.ok || !r.c?.access_token) return { ok: false, code: r.code, erreur: erreurDe(r.code, r.c) }; jeton = r.c.access_token; s = { r: r.c.refresh_token, id: r.c.user.id, base: s?.id === r.c.user.id ? s.base : 0 }; garder(); return { ok: true }; }
+  async function ouvrir(chemin, corps) { const r = await brut('POST', chemin, corps); if (!r.ok || !r.c?.access_token) return { ok: false, code: r.code, erreur: erreurDe(r.code, r.c) }; jeton = r.c.access_token; s = { r: r.c.refresh_token, id: r.c.user.id, base: s?.id === r.c.user.id ? s.base : 0, envoi: s?.id === r.c.user.id ? s.envoi : 0 }; garder(); return { ok: true }; }
   const rafraichir = () => enRoute ||= ouvrir('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.r }).then(r => { if (!r.ok && r.code >= 400 && r.code < 429) K.oublier(); return r; }).finally(() => { enRoute = null; });
   async function avec(verbe, chemin, corps, tetes) { if (!s) return { ok: false, code: 401 }; if (!jeton) { const q = await rafraichir(); if (!q.ok) return q; } const f = () => brut(verbe, chemin, corps, { ...tetes, Authorization: 'Bearer ' + jeton }); let r = await f(); if (r.code === 401) { const q = await rafraichir(); if (!q.ok) return q; r = await f(); } return r.ok ? r : { ...r, erreur: erreurDe(r.code, r.c) }; }
   const fusion = { Prefer: 'resolution=merge-duplicates,return=minimal' }, id = p => p.trim().toLowerCase() + '@' + DOMAINE;
   const K = {
-    get actif() { return !!relais?.url; }, get connecte() { return !!s; }, get id() { return s?.id; }, get base() { return s?.base || 0; }, set base(v) { if (s) { s.base = v; garder(); } },
+    get actif() { return !!relais?.url; }, get connecte() { return !!s; }, get id() { return s?.id; }, get base() { return s?.base || 0; }, set base(v) { if (s) { s.base = v; garder(); } }, get envoi() { return s?.envoi || 0; }, set envoi(v) { if (s) { s.envoi = v; garder(); } },
     inscrire: (p, mdp) => ouvrir('/auth/v1/signup', { email: id(p), password: mdp }), connecter: (p, mdp) => ouvrir('/auth/v1/token?grant_type=password', { email: id(p), password: mdp }), oublier() { s = null; jeton = ''; stock.setItem('session', 'null'); },
     async lire() { const r = await avec('GET', `/rest/v1/profils_web?id=eq.${s?.id}&select=pseudo,sauvegarde,quand`); return r.ok ? { ok: true, ligne: r.c[0] } : { ...r, absente: r.code === 404 }; },
     ecrire: p => avec('POST', '/rest/v1/profils_web', { id: s?.id, pseudo: p.pseudo, sauvegarde: p, quand: p.quand }, fusion),
@@ -31,8 +31,8 @@ export function creerSynchro(P, K, { occupe = () => false, change = () => {} } =
   let minuteur = 0, file = Promise.resolve();
   async function accorder() {
     if (!K.connecte || P.p.compte !== K.id || occupe()) return { ok: false }; const r = await K.lire(); if (!r.ok) { plusTard(20000); return r; } if (occupe()) return { ok: false };
-    const q = +r.ligne?.quand || 0; if (r.ligne && q !== K.base) { P.remplacer(r.ligne.sauvegarde); K.base = q; change(); return { ok: true, change: true }; }
-    const n = P.p.quand; if (n !== q || !r.ligne) { const w = await K.ecrire(structuredClone(P.p)); if (!w.ok) { plusTard(20000); return w; } K.base = n; if (P.p.quand !== n) plusTard(3000); } return { ok: true };
+    const q = +r.ligne?.quand || 0; if (r.ligne && q === K.envoi) K.base = q; /* notre propre envoi, dont la reponse s'est perdue : ce n'est pas un autre appareil */ if (r.ligne && q !== K.base) { P.remplacer(r.ligne.sauvegarde); K.base = q; change(); return { ok: true, change: true }; }
+    const n = P.p.quand; if (n !== q || !r.ligne) { K.envoi = n; const w = await K.ecrire(structuredClone(P.p)); if (!w.ok) { plusTard(20000); return w; } K.base = n; if (P.p.quand !== n) plusTard(3000); } return { ok: true };
   }
   const maintenant = () => file = file.then(accorder, accorder), plusTard = ms => { clearTimeout(minuteur); minuteur = setTimeout(maintenant, ms); minuteur?.unref?.(); };
   P.surChange(() => { if (K.connecte && P.p.quand !== K.base) plusTard(3000); });
