@@ -8,7 +8,7 @@ export function creerFilm({ D, V, F, S }) {
   z.addEventListener('click', e => { if (e.target.closest('.passer')) { sauter?.(); son('son_retour', .5); } const f = appui; appui = null; f?.(); });
   addEventListener('keydown', e => { if (document.body.dataset.ecran !== 'film' || z.classList.contains('bilan')) return; if (e.key === 'Escape') sauter?.(); if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); const f = appui; appui = null; f?.(); } });
   const attendre = ms => new Promise(r => { appui = r; if (ms) setTimeout(() => { if (appui === r) appui = null; r(); }, ms); });
-  const etat = r => r.vedette ? 'TA VEDETTE EST LÀ !' : r.neuf ? 'NOUVEAU' : r.rendu ? `PASSIF AU MAXIMUM  ·  +${r.rendu} GEMMES` : `DOUBLON ${r.dup}/5  ·  PASSIF +${r.dup * 10} %`;
+  const etat = r => r.vedette ? 'TA VEDETTE EST LÀ !' : r.neuf ? 'NOUVEAU' : r.rendu ? `PASSIF AU MAXIMUM  ·  +${r.rendu} GEMMES` : `DOUBLON ${r.dup}/5  ·  PASSIF RENFORCÉ`;
   async function reveler(r, i, nbT) {
     const p = d(r.n), q = p.rarete, c = COULRA[q]; V.mode = ''; const X = await ou(V.un(r.n, { ou: .3, mot: p.nom.toUpperCase(), el: q, geste: '', silhouette: true }).catch(() => null)); if (saute) return; if (!X) V.vider(); /* modele introuvable : le nom s'affiche quand meme */ S.vue = V; const num = nbT > 1 ? `<div class="num">${i + 1} / ${nbT}</div>` : '', pass = `<div class="passer">${lame('', 'PASSER', { h: 5, t: 2, cls: 'n' })}</div>`;
     z.innerHTML = `<div class="coupe"><i></i><i></i></div><div class="haute"></div><div class="basse"></div>${num}${pass}`; if (X?.clips.aoe) X.jouer('aoe', { fondu: 0 }); son(q === 'SSR' ? 'son_cartessr' : q === 'SR' ? 'son_cartesr' : 'son_carte', .8); await attendre(q === 'R' ? 520 : 900);

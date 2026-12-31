@@ -28,8 +28,16 @@ const passif = (p, t) => p.passif.t === t ? p.passif : null;
 const equipier = (e, p, t) => e.persos.find(q => q.camp === p.camp && q.pv > 0 && q.passif.t === t)?.passif || null; // passif d'equipe : un porteur en vie suffit
 const oter = (p, champ, n) => { p[champ] = { ...p[champ] }; delete p[champ][n]; };
 
+const CHOC = d => Math.round(200 + 4 * d) / 100, dupBoost = (e, p, reac) => e.persos.find(q => q.camp === p.camp && q.pv > 0 && q.passif.t === 'boost' && q.passif.reac === reac)?.passif.dup || 0; // Ember et Solenne : leurs doublons renforcent le Choc thermique et la Vapeur
 // Doublons : +10 % par doublon sur les bonus du passif. Les seuils, durees, plafonds et malus ne bougent pas (BoosterPassifs).
-const booster = (q, d) => { if (!d) return q; const k = 1 + .1 * d, o = { ...q }; for (const x of ['v', 'equipe', 'reduc']) if (typeof o[x] === 'number') o[x] = q.t === 'regeneration' ? R(o[x] * k) : o[x] * k; if (o.inflige > 1) o.inflige = 1 + (o.inflige - 1) * k; if (o.subi < 1) o.subi = Math.max(.05, 1 - (1 - o.subi) * k); return o; };
+// le texte suit les doublons. Seuils, malus et plafonds ne bougent pas. shortcut: ne connait que les passifs des persos jouables, a completer (bobine, instable, grace, abois) si un autre le devient
+function texteBooste(q, o, k) {
+  const suit = [q.v, q.equipe, q.reduc, q.t === 'exploiteur' && 3 * q.v], ecrit = x => String(Math.round(x * 10) / 10).replace('.', ','); let inflige = q.t === 'vaBanque';
+  const t = q.desc.replace(/\d+(?= %)/g, m => { if (inflige) { inflige = false; return ecrit((o.inflige - 1) * 100); } return suit.includes(+m) ? ecrit(q.t === 'regeneration' ? o.v : m * k) : m; });
+  const mots = { premierSang: ['2 fois', ecrit(1 + o.v / 100) + ' fois'], decisif: ['de la cible :', `de la cible et inflige +${5 * o.dup} % de dégâts :`], leger: ['deux fois moins d\'effet', `${ecrit(o.v)} % d'effet en moins`], VAPEUR: ['de moitié', `de ${50 + 2 * o.dup} %`], 'CHOC THERMIQUE': ['double les', `multiplie par ${String(CHOC(o.dup)).replace('.', ',')} les`], '': [GAIN + ' $', GAIN * k + ' $'] }[q.reac || q.t];
+  return mots ? t.replace(...mots) : t;
+}
+export const booster = (q, d) => { if (!d) return q; const k = 1 + .1 * d, o = { ...q, dup: d }; if (q.t === 'leger') o.v = 50; for (const x of ['v', 'equipe', 'reduc']) if (typeof o[x] === 'number') o[x] = q.t === 'regeneration' ? R(o[x] * k) : o[x] * k; if (o.inflige > 1) o.inflige = 1 + (o.inflige - 1) * k; if (o.subi < 1) o.subi = Math.max(.05, 1 - (1 - o.subi) * k); if (q.desc) o.desc = texteBooste(q, o, k); return o; };
 
 // equipes = [[cle, ...4], [cle, ...4]], donnees = data.json. Une cle seule = niveau 50 sans rien d'autre (PvP).
 // En solo une place est { c: cle, niv: niveau de combat, pv: +% PV, def: +% DEF, dup: doublons, sorts: sorts appris }.
@@ -81,19 +89,20 @@ function multiplicateur(e, a, c) { // tout ce qui multiplie un coup, sans consom
   if (passif(c, 'karma') && c.inflige > c.subi) m *= 1 + c.passif.v / 100;
   if (c.pv / c.pvMax < .25 && (q = equipier(e, c, 'gardien'))) m *= 1 - q.v / 100;
   if (c.garde) m /= 2;
-  if (c.posture) m *= .9;
+  if (c.posture) m *= .6;
   if (e.meca) m *= multMeca(e, a, c);
-  if (e.fendues.includes(c.id)) m *= 2;
-  if (e.brume[c.camp] > 0) m *= SOL.vapeur;
+  if (e.fendues.includes(c.id)) m *= CHOC(dupBoost(e, a, 'CHOC THERMIQUE'));
+  if (e.brume[c.camp] > 0) m *= SOL.vapeur - .02 * dupBoost(e, c, 'VAPEUR');
   return m;
 }
 const plafond = (c, d) => passif(c, 'endurance') ? Math.min(d, c.pvMax * c.passif.v / 100) : d; // Brannok
 const coeur = (a, c, perce) => Math.max(2 * a.atk - (perce ? 0 : c.def), 0.5 * a.atk);
+const forceDecisif = a => perceProchain(a) ? 1 + .05 * (a.passif.dup || 0) : 1;
 const perceProchain = a => !!passif(a, 'decisif') && a.coupsDonnes % 3 === 2; // Hayate : le 3e, le 6e...
-export const estimer = (e, a, c, mult = 1, perce = false) => Math.max(1, plafond(c, coeur(a, c, perce || perceProchain(a)) * mult * multiplicateur(e, a, c))); // sans hasard
+export const estimer = (e, a, c, mult = 1, perce = false) => Math.max(1, plafond(c, coeur(a, c, perce || perceProchain(a)) * mult * forceDecisif(a) * multiplicateur(e, a, c))); // sans hasard
 
 function calculer(e, a, c, mult, perce, ev) {
-  if (perceProchain(a)) { perce = true; ev?.push({ t: 'passif', id: a.id, quoi: 'decisif', sur: c.id }); }
+  if (perceProchain(a)) { perce = true; mult *= forceDecisif(a); ev?.push({ t: 'passif', id: a.id, quoi: 'decisif', sur: c.id }); }
   if (passif(a, 'decisif')) a.coupsDonnes++;
   let d = coeur(a, c, perce) * entre(e, 0.85, 1.15) * mult * multiplicateur(e, a, c);
   if (e.tour > PROLONGATION.debut) d *= 1 + (e.tour - PROLONGATION.debut) * PROLONGATION.bonus / 100;
@@ -153,7 +162,7 @@ function apresCoup(e, a, c, ev, d = 0) {
   }
   if (passif(c, 'vengeance') && d > 0 && vivant(a) && a !== c) { ev.push({ t: 'passif', id: c.id, quoi: 'vengeance', sur: a.id }); infliger(e, a, Math.max(1, R(d * c.passif.v / 100)), ev, { par: c.id, riposte: true }); }
   let g = passif(c, 'coriace'); if (g && vivant(c) && grandir(c, ['def'], 'defCum', g.v, g.max)) ev.push({ t: 'passif', id: c.id, quoi: 'coriace', n: c.defCum });
-  const w = a.camp !== c.camp && d > 0 && vivant(a) && (c.posture ? c : vivants(e, c.camp).find(p => p.posture)); // Akatsuki contre aussi pour ses allies
+  const w = a.camp !== c.camp && d > 0 && vivant(a) && (c.posture ? vivant(c) && c : vivants(e, c.camp).find(p => p.posture)); // Akatsuki contre aussi pour ses allies, jamais si le coup la tue
   if (w) { w.posture = false; ev.push({ t: 'riposte', id: w.id, sur: a.id }); brut(e, a, d * 1.5, ev, { par: w.id, riposte: true }); }
   if (passif(c, 'aguerri')) c.rencontres[a.id] = (c.rencontres[a.id] || 0) + 1;
   if (passif(a, 'premierSang') && !a.touches[c.id]) { a.touches[c.id] = 1; ev.push({ t: 'passif', id: a.id, quoi: 'premierSang', sur: c.id }); }
@@ -276,7 +285,7 @@ function coupDeSort(e, a, c, s, ev) {
 // ---------- Joker : l'argent et la boutique (TurnManager_Boutique.cpp, AppliquerArgentAttaque)
 const GAIN = 200, PERTE = 50;
 function argent(a, c, ev) { // une fois par cible attaquee, meme si le coup frappe deux fois
-  if (boutique(a)) { const n = GAIN * a.gainArgent; a.argent += n; ev.push({ t: 'argent', id: a.id, n, total: a.argent }); }
+  if (boutique(a)) { const n = GAIN * a.gainArgent * (10 + (a.passif.dup || 0)) / 10; a.argent += n; ev.push({ t: 'argent', id: a.id, n, total: a.argent }); }
   if (boutique(c)) { const n = Math.min(PERTE, c.argent); c.argent -= n; if (n) ev.push({ t: 'argent', id: c.id, n: -n, total: c.argent }); }
 }
 function acheter(e, a, s, ev) { // les trois achats sans cible
