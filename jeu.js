@@ -10,6 +10,7 @@ import { creerProfil, bonusNiv } from './profil.js';
 import * as X from './expedition.js';
 import * as R from './reseau.js';
 import { creerCompte, creerSynchro } from './compte.js';
+import { creerCarnet, garder } from './carnet.js';
 import { Fond } from './fond.js';
 import { Vitrine } from './vitrine.js';
 import { creerHub } from './hub.js';
@@ -31,7 +32,7 @@ const D = JSON.parse(donnees), stock = q.has('j') ? { getItem: k => sessionStora
 const S = new Scene3D($('#toile'), { simple: petit, modeste }), C = new Combat3D(S, D), V = new Vitrine(D, modeste), F = new Fond(), DECORS = ['ruines', 'jardin', 'givre', 'abysses', 'braise'];
 S.vue = F.page; const H = creerHud({ D, C, S }), Film = creerFilm({ D, V, F, S });
 const ecran = e => { corps.dataset.ecran = e; corps.classList.toggle('pvp', !!duel); };
-let E = null, partie = 0, M = null, enPause = false, duel = null, dejaLance = false, montre = null, derniere = null; // M = le combat en cours : { mode, eq, et, n, i }
+let E = null, partie = 0, M = null, enPause = false, duel = null, dejaLance = false, montre = null, derniere = null, carnet = null; // M = le combat en cours : { mode, eq, et, n, i }
 
 // ---------- ordinateur : une question a la fois
 const ouvrier = new Worker('ia.js', { type: 'module' }); let queue = Promise.resolve();
@@ -43,26 +44,27 @@ function intentions(moi) { if (duel) return; for (const p of E.persos) { if (p.c
 // ---------- un combat, du chargement au resultat
 async function combat(m, graine = (Math.random() * 2 ** 31) | 0) {
   M = { i: 0, ...m }; derniere = m; C.moi = duel && !duel.hote ? 1 : 0; dejaLance = false; montre = null; enPause = false; if (duel) duel.horloges = [R.TEMPS.total, R.TEMPS.total];
-  const moi = ++partie, et = M.et || null, tuto = M.mode === 'tutoriel', noms = [...new Set(M.eq.flat().map(x => x.c || x))]; ecran('charge'); progres(.05, M.titre || ''); $('#versus').replaceChildren(); E = G.creer(D, M.eq, graine, et); M.preparer?.(E);
+  const moi = ++partie, et = M.et || null, tuto = M.mode === 'tutoriel', noms = [...new Set(M.eq.flat().map(x => x.c || x))]; ecran('charge'); progres(.05, M.titre || ''); $('#versus').replaceChildren(); E = G.creer(D, M.eq, graine, et); M.preparer?.(E); carnet = creerCarnet(D, C.moi);
   let n = 0; await Promise.all([S.arene(q.get('ar') || (et?.boss ? 'trone' : tuto ? 'ruines' : M.mode === 'expedition' ? DECORS[(P.p.exp.acte + 1) % 5] : M.mode === 'chateau' ? et.decor : DECORS[(graine >>> 1) % 5]), et?.boss ? (M.n ? M.n / 5 - 1 : 9) : -1), ...noms.map(c => charger(c).then(() => progres(.05 + .85 * ++n / noms.length)))]); if (moi !== partie) return;
   if (duel && duel.lien.aRejouer() > 1 && !await rattraper(moi)) return; const boss = E.meca ? [E.meca.id, E.meca.jumeau].filter(i => i >= 0) : [];
   if (!await C.placer(E, boss) || moi !== partie) return; S.vue = null; await preparer(); if (moi !== partie) return;
   H.ouvrir(E, { pvp: !!duel, tuto, intentions: !duel, boss: et?.boss || '', nomBoss: et?.boss ? BOSS[et.boss][0] : '', pause: () => jeu.pause(), etape: () => tuto && M.i < ETAPES.length && E.actif >= 0 ? coupEcrit(E, M.i) : null });
   prechauffer(['son_impact', 'impact_feu', 'impact_eau', 'impact_foudre', 'impact_glace', 'son_sort', 'son_clic', 'son_confirmation', 'reaction_surcharge', 'reaction_electrocution', 'reaction_blizzard', 'reaction_fonte', 'reaction_vapeur', 'son_soin', ...noms.flatMap(c => ['att1', 'att2', 'elem', 'zone', 'sort', 'touche', 'ko'].map(v => `${c.toLowerCase()}_${v}`))]);
   musique(duel ? 'mus_pvp' : et?.boss ? 'mus_boss' : M.mode === 'chateau' ? 'mus_chateau' : M.mode === 'expedition' ? 'mus_expeditioncombat' : 'mus_combat'); C.planGroupe(1, true); consigne(); ecran('combat'); if (history.state?.p !== 'combat') history.pushState({ p: 'combat' }, '');
-  for (const c of [C.moi, 1 - C.moi]) if (new Set(E.persos.filter(p => p.camp === c).map(p => p.el)).size >= 4) H.message('HARMONIE', `+10 % PV et Défense ${c === C.moi ? 'pour ton équipe' : 'pour l’adversaire'}`, c === C.moi ? '#2f8fe0' : '#ff4a2e'); H.presenter(et);
+  for (const c of [C.moi, 1 - C.moi]) if (new Set(E.persos.filter(p => p.camp === c).map(p => p.el).filter(Boolean)).size >= 4) H.message('HARMONIE', `+10 % PV et Défense ${c === C.moi ? 'pour ton équipe' : 'pour l’adversaire'}`, c === C.moi ? '#2f8fe0' : '#ff4a2e'); H.presenter(et);
   if (boss.length) { C.planCible(boss[0], true, 1.7); son('son_boss', .7); await C.attendre(2.2); } C.cam.force = .9; C.planChoix(-1, false); C.cam.force = 1.6; if (!tuto) intentions(moi); await C.attendre(1.5);
   while (moi === partie) {
     if (tuto) { if (M.i < ETAPES.length) { if (preparerEtape(E, M.i)) C.fx.changerSol(E.sol); } else E.tuto = false; consigne(); intentions(moi); }
-    if (!dejaLance) { const ev = G.suivant(E); await C.lire(ev, E, H.ui); if (moi !== partie) return; if (E.fin >= 0) break; } else if (E.fin >= 0) break; else { dejaLance = false; C.actif = E.actif; H.ui.tour(); }
+    if (!dejaLance) { const ev = noter(G.suivant(E)); await C.lire(ev, E, H.ui); if (moi !== partie) return; if (E.fin >= 0) break; } else if (E.fin >= 0) break; else { dejaLance = false; C.actif = E.actif; H.ui.tour(); }
     const p = E.persos[E.actif], mien = p.camp === C.moi, ecrit = tuto && M.i < ETAPES.length ? coupEcrit(E, M.i) : null; let x; H.plaques.forEach((d, i) => d.classList.toggle('actif', i === E.actif));
     if (duel) { C.planChoix(p.id, false); try { x = mien ? duel.lien.deja('coup') || await moiEnDuel() : await luiEnDuel(); montre = null; } catch (err) { if (moi === partie) finDuel(err.message); return; } if (moi !== partie) return; if (!G.valide(E, x) || x.v !== R.signature(E)) return finDuel('desaccord'); if (R.depenser(duel.horloges, p.camp, x.ms)) { E.fin = 1 - p.camp; break; } }
     else if (mien && !q.has('auto')) x = await H.demander();
     else { C.planChoix(p.id, false); const dit = H.intentionDe(p.id); const [r] = await Promise.all([ecrit || (!mien && valable(p.id, dit) ? dit : penser(E, forceIA())), C.attendre(ecrit ? 2.4 : .7)]); x = { s: r.s, c: r.c }; }
-    if (moi !== partie) return; await C.lire(G.jouer(E, x), E, H.ui); if (moi !== partie) return; H.rafraichir(); if (tuto && M.i < ETAPES.length) M.i++; if (E.fin >= 0) break; if (!tuto) intentions(moi);
+    if (moi !== partie) return; await C.lire(noter(G.jouer(E, x)), E, H.ui); if (moi !== partie) return; H.rafraichir(); if (tuto && M.i < ETAPES.length) M.i++; if (E.fin >= 0) break; if (!tuto) intentions(moi);
   }
   finir(E.fin === C.moi);
 }
+const noter = ev => { carnet.noter(ev, E); return ev; };
 function consigne() { const z = $('#consigne'); if (M?.mode !== 'tutoriel') return void (z.innerHTML = ''); const i = Math.min(M.i, ETAPES.length); z.innerHTML = `<small>ÉTAPE ${i + 1} / ${ETAPES.length + 1}</small>${i < ETAPES.length ? ETAPES[i][4] : SUITE_TUTO}`; }
 // Prepare tous les programmes graphiques pendant le chargement, sinon le premier sort saccade.
 async function preparer() { const f = C.fx.formes(C.P[0]), sols = Object.values(C.fx.couches).flat(), v = sols.map(m => m.visible); sols.forEach(m => m.visible = true); S.scene.add(...f); await S.rendu.compileAsync(S.scene, S.camera); S.scene.remove(...f); sols.forEach((m, i) => m.visible = v[i]); }
@@ -71,6 +73,7 @@ async function preparer() { const f = C.fx.formes(C.P[0]), sols = Object.values(
 const MODE = { rapide: 'COMBAT RAPIDE', draft: 'DRAFT CONTRE L’IA', pvp: 'PVP EN LIGNE', chateau: 'LE CHÂTEAU', expedition: 'EXPÉDITION', tutoriel: 'TUTORIEL' };
 async function finir(gagne, raison = '') {
   const moi = partie, m = M, mode = m.mode, A = E.persos.filter(p => p.camp === C.moi), L = A.map(p => p.cle), sansPerte = A.every(p => p.pv > 0), tours = E.tour, H2 = H.stats; H.fermerChoix(); corps.classList.remove('cine', 'choix'); montre = null;
+  if (mode !== 'tutoriel') garder(stock, { quand: new Date().toISOString(), version, mode: mode + (m.n ? ` étage ${m.n}` : ''), gagne, tours, raison, texte: carnet.texte(E, m.eq) });
   let g = 0, det = [], etoiles = null, suite = null, second = ['RETOUR AU MENU', () => menu()]; const r = { gagne, reactions: H2.reactions, sansPerte, elements: new Set(A.map(p => p.el)).size, taille: A.length };
   if (mode === 'chateau') {
     const bits = gagne ? 1 | (sansPerte ? 2 : 0) | (tours <= m.et.tours ? 4 : 0) : 0; P.resultat('chateau', r); const b = P.finEtage(m.n, bits); g = b.gemmes; etoiles = [bits, m.et.tours]; if (b.tickets) det.push(`+${b.tickets} ticket${pl(b.tickets)} d’invocation`); if (b.choix) det.push('Un perso au choix t’attend sur la page du Château !'); if (gagne && !g) det.push('Étage déjà vaincu : les gemmes ne se gagnent qu’une fois par étoile.'); if (!gagne) det.push('Astuce : lis la mécanique de l’étage sur la page du Château et adapte ton équipe.');
@@ -177,7 +180,7 @@ async function engager() {
 }
 async function versus(a, b, l) { const f = (L, n) => `<div><h2>${esc(n.toUpperCase())}</h2><div class="q">${L.map((x, k) => `<i style="background-image:url(${portrait(x)});--ce:${COUL[D.persos[x].el]};--k:${k}"></i>`).join('')}</div></div>`; $('#versus').innerHTML = `<div class="vs">${f(a, l.nom)}${f(b, l.nomPair || 'ADVERSAIRE')}</div><b class="vsx">VS</b>`; ecran('versus'); son('son_boss', .6); await dormir(2800); }
 // apres une coupure : refaire tous les tours deja joues sans les montrer
-async function rattraper(moi) { const l = duel.lien; G.suivant(E); while (E.fin < 0 && l.aRejouer() > 0) { const p = E.persos[E.actif], mien = p.camp === C.moi, x = mien ? l.deja('coup') : await l.prochain('coup').catch(e => (finDuel(e.message), null)); if (!x) { if (mien) break; return false; } if (!G.valide(E, x) || x.v !== R.signature(E)) { finDuel('desaccord'); return false; } if (R.depenser(duel.horloges, p.camp, x.ms)) { E.fin = 1 - p.camp; break; } G.jouer(E, x); if (E.fin < 0) G.suivant(E); } dejaLance = true; return moi === partie; }
+async function rattraper(moi) { const l = duel.lien; noter(G.suivant(E)); while (E.fin < 0 && l.aRejouer() > 0) { const p = E.persos[E.actif], mien = p.camp === C.moi, x = mien ? l.deja('coup') : await l.prochain('coup').catch(e => (finDuel(e.message), null)); if (!x) { if (mien) break; return false; } if (!G.valide(E, x) || x.v !== R.signature(E)) { finDuel('desaccord'); return false; } if (R.depenser(duel.horloges, p.camp, x.ms)) { E.fin = 1 - p.camp; break; } noter(G.jouer(E, x)); if (E.fin < 0) noter(G.suivant(E)); } dejaLance = true; return moi === partie; }
 function pretRevanche() { const d = duel, b = () => $('#fin .bs b'); (async () => { try { await d.lien.prochain('revanche'); if (duel === d) { d.lui = true; if (b()) b().textContent = 'REVANCHE !'; notifier('L’autre joueur veut une revanche'); son('son_succes', .6); if (d.moi) nouvelleManche(d); } } catch (e) { if (duel === d) finDuel(e.message); } })(); if (d.lien.deja('revanche')) { d.moi = true; b().textContent = 'EN ATTENTE…'; } }
 // Apres un rechargement : les manches finies sont relues sans etre montrees, puis la manche en cours reprend.
 function reprendreManche(d) { const l = d.lien, na = l.sortis.filter(m => m.k === 'revanche').length, nb2 = l.entres.filter(m => m.k === 'revanche').length, n = Math.min(na, nb2), pos = L => { let v = 0; for (let i = 0; i < L.length; i++) if (L[i].k === 'revanche' && ++v === n) return i + 1; return 0; }; l.luMoi = n ? pos(l.sortis) : 0; l.luPair = n ? pos(l.entres) : 0; if (l.sortis[l.luMoi]?.k === 'engage') { hub.U.duel.attend = true; hub.rendre(); engager(); } }

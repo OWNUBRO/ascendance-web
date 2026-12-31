@@ -1,5 +1,5 @@
 // Le film d'invocation (CineInvocation.cpp) : lame de lumiere, eclair blanc fendu, ombre, puis le perso.
-import { $, esc, nb, lame, carte, COULRA, ROLES, COULE } from './ui.js';
+import { $, esc, nb, lame, carte, COULRA, COULE, deRole } from './ui.js';
 import { charger } from './persos3d.js';
 import { son, voix, musique } from './son.js';
 const RANG = { R: 0, SR: 1, SSR: 2 }, dormir = ms => new Promise(r => setTimeout(r, ms));
@@ -14,7 +14,7 @@ export function creerFilm({ D, V, F, S }) {
     z.innerHTML = `<div class="coupe"><i></i><i></i></div><div class="haute"></div><div class="basse"></div>${num}${pass}`; if (X?.clips.aoe) X.jouer('aoe', { fondu: 0 }); son(q === 'SSR' ? 'son_cartessr' : q === 'SR' ? 'son_cartesr' : 'son_carte', .8); await attendre(q === 'R' ? 520 : 900);
     if (!saute && X) { X.u.uTeinte.value.setScalar(1); X.u.uFlash.value = 1; V.fx.secousse = q === 'SSR' ? .5 : .2; V.fx.eclats(X.racine.position.clone().setY(1), p.el, q === 'SSR' ? 30 : 14); son('son_impact', .5); }
     if (X) X.u.uTeinte.value.setScalar(1); const conf = q === 'SSR' || r.vedette ? 46 : r.neuf ? 18 : 0;
-    z.innerHTML = `<div class="haute"></div><div class="basse"></div>${num}${pass}${Array.from({ length: conf }, (_, k) => `<i class="cf" style="left:${Math.random() * 100}%;--x:${(Math.random() - .5) * 20}vw;background:${['#ffcf1a', '#ece5d6', '#2f8fe0', '#ff4a2e', '#b26bff'][k % 5]};animation-delay:${Math.random() * .7}s"></i>`).join('')}<div class="nomf" style="--cr:${c}"><u>${q}</u><em style="color:${COULE[p.el]}">${ROLES[p.role][1].toUpperCase()}  ·  ${p.el.toUpperCase()}</em><h2>${esc(p.nom)}</h2><b>${etat(r)}</b><p>« ${esc(p.mots?.[0] || '')} »</p></div><div class="suite">${matchMedia('(pointer:coarse)').matches ? 'TOUCHE' : 'CLIQUE'} POUR CONTINUER</div>`;
+    z.innerHTML = `<div class="haute"></div><div class="basse"></div>${num}${pass}${Array.from({ length: conf }, (_, k) => `<i class="cf" style="left:${Math.random() * 100}%;--x:${(Math.random() - .5) * 20}vw;background:${['#ffcf1a', '#ece5d6', '#2f8fe0', '#ff4a2e', '#b26bff'][k % 5]};animation-delay:${Math.random() * .7}s"></i>`).join('')}<div class="nomf" style="--cr:${c}"><u>${q}</u><em style="color:${COULE[p.el]}">${deRole(p)}</em><h2>${esc(p.nom)}</h2><b>${etat(r)}</b><p>« ${esc(p.mots?.[0] || '')} »</p></div><div class="suite">${matchMedia('(pointer:coarse)').matches ? 'TOUCHE' : 'CLIQUE'} POUR CONTINUER</div>`;
     voix(r.n, 'invoc', true); await dormir(250); if (!saute) await attendre(0);
   }
   function bilan(R, encore) {
