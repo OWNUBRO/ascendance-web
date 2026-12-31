@@ -2,7 +2,7 @@
 import { son } from './son.js';
 export const $ = (s, o = document) => o.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const nb = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' '), pl = (n, s = 's') => n > 1 ? s : '';
-export const COULE = { Feu: '#f2884c', Eau: '#6fb4f2', Foudre: '#ffe45c', Glace: '#b4ecfa' }, COULRA = { SSR: '#ffcf1a', SR: '#b26bff', R: '#5da9e9' };
+export const COULE = { Feu: '#f2884c', Eau: '#6fb4f2', Foudre: '#ffe45c', Glace: '#b4ecfa', '': '#ffd24a' }, COULRA = { SSR: '#ffcf1a', SR: '#b26bff', R: '#5da9e9' };
 export const ROLES = { attaquant: ['ATQ', 'Attaquant', '#ff8d74'], tank: ['TANK', 'Tank', '#8fc3f0'], soutien: ['SOUT', 'Soutien', '#8ff0b0'], controle: ['CTRL', 'Contrôle', '#d3b4ff'] };
 export const portrait = c => `portraits/${c.toLowerCase()}.webp`;
 const bout = (a, v) => a ? ` data-a="${a}"${v !== undefined ? ` data-v="${esc(v)}"` : ''}` : '';
@@ -14,7 +14,7 @@ export const tuile = (a, o) => `<${a ? 'button' : 'div'} class="tuile ${o.cls ||
 export const barre = (k, c = '#ffcf1a') => `<i class="barre"><i style="width:${Math.max(0, Math.min(1, k)) * 100}%;background:${c}"></i></i>`;
 export const seg = (n, max) => `<i class="seg">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</i>`;
 export const carte = (D, n, o = {}) => { const d = D.persos[n], r = ROLES[d.role]; return `<${o.a ? 'button' : 'div'} class="carte ${o.cls || ''}"${bout(o.a, n)} data-perso="${n}" style="--ce:${COULE[o.el || d.el]};background-image:url(${portrait(n)})" aria-label="${esc(d.nom)}"${o.on ? ' aria-pressed="true"' : ''}><u><s style="background:${COULRA[d.rarete]}">${d.rarete}</s><s style="color:${r[2]}">${r[0]}</s></u>${o.bande ? `<q style="background:${o.cb || '#000c'}">${o.bande}</q>` : ''}<span>${o.coin ? `<em${o.cc ? ` style="color:${o.cc}"` : ''}>${o.coin}</em>` : ''}<b>${esc(d.nom)}</b></span></${o.a ? 'button' : 'div'}>`; };
-export const deRole = d => `${ROLES[d.role][1].toUpperCase()}  ·  ${d.el.toUpperCase()}`;
+export const deRole = d => `${ROLES[d.role][1].toUpperCase()}  ·  ${(d.el || 'sans élément').toUpperCase()}`;
 // titre en lettres decoupees : la premiere sur un bloc jaune, une ou deux autres sur du papier
 export function decoupe(texte) {
   let g = 7; for (const c of texte) g = (g * 31 + c.charCodeAt(0)) >>> 0; const r = () => (g = (Math.imul(g, 1103515245) + 12345) >>> 0) / 4294967296, L = [...texte], lettres = L.map((c, i) => i).filter(i => i && L[i] !== ' '), pap = new Set([lettres[Math.floor(r() * lettres.length)]]); if (L.length > 7) pap.add(lettres[Math.floor(r() * lettres.length)]);
@@ -26,7 +26,7 @@ async function suivante() { const f = file[0]; if (!f) return void (enCours = fa
 // une fenetre par-dessus tout : renvoie la valeur du bouton choisi, ou null
 export function dialogue(html, boutons = [['ok', 'OK', 'or']]) { return new Promise(r => { const f = $('#fiche'); f.className = 'boite'; f.innerHTML = html + `<div class="bts">${boutons.map(([v, t, c]) => lame('', t, { cls: (c || '') + ' b_' + v, h: 5.4, t: 2.4 })).join('')}</div>`; let v = null; for (const [k] of boutons) f.querySelector('.b_' + k).onclick = () => { v = k; f.close(); }; f.onclick = null; f.addEventListener('close', () => r(v), { once: true }); f.showModal(); }); }
 // un sort dans une fiche, partout pareil
-export const kitSort = (s, nom, c, cout = s.cout) => { const el = s.id.startsWith('AttaqueElementaire'), t = [s.pui > 0 && s.type !== 'buff' ? `PUISSANCE ${s.pui}` : '', s.cd ? `RECHARGE ${s.cd}` : '', s.aoe ? 'ZONE' : ''].filter(Boolean).join('  ·  '); return `<div class="kit" style="--c:${el ? c : '#8a8478'}"><b>${esc(nom)}<em>${cout} PC</em></b><p>${esc(s.desc)}</p>${t ? `<small${el ? ` style="color:${c}"` : ''}>${t}</small>` : ''}</div>`; };
+export const kitSort = (s, nom, c, cout = s.cout) => { const el = s.id.startsWith('AttaqueElementaire'), t = [s.pmin ? `PUISSANCE ${s.pmin} À ${s.pmax}` : s.pui > 0 && s.type !== 'buff' ? `PUISSANCE ${s.pui}` : '', s.cd ? `RECHARGE ${s.cd}` : '', s.aoe ? 'ZONE' : ''].filter(Boolean).join('  ·  '); return `<div class="kit" style="--c:${el ? c : '#8a8478'}"><b>${esc(nom)}<em>${s.prix !== undefined ? s.prix ? s.prix + ' $' : 'GRATUIT' : cout + ' PC'}</em></b><p>${esc(s.desc)}</p>${t ? `<small${el ? ` style="color:${c}"` : ''}>${t}</small>` : ''}</div>`; };
 // la fiche d'un perso, avec une rangee de portraits pour passer aux autres. L = [[valeur, cle, nom, couleur]], contenu(valeur) = html
 export function fiches(L, v, contenu) {
   const f = $('#fiche'), t = performance.now(); f.className = 'boite fp'; f.innerHTML = (L.length > 1 ? `<div class="qui">${L.map(([, cle, nom, c]) => `<button aria-label="${esc(nom)}" style="--ce:${c};background-image:url(${portrait(cle)})"></button>`).join('')}</div>` : '') + '<div class="corpsf"></div>'; const B = [...f.querySelectorAll('.qui button')];

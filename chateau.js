@@ -13,7 +13,8 @@ export function etage(N, D) {
   const de = flux(N * 7919 + 17), boss = N % ECART === 0 ? NOMBOSS[N / ECART - 1] : '', force = FORCE[N - 1], niveau = niveauConseille(N), rar = n => D.persos[n].rarete;
   const E = { n: N, boss, niveau, doublons: doublonsConseilles(N), bonus: niveau - 1, multPV: (1 + .006 * (niveau - 1)) * force, multAtk: 1 + .5 * (force - 1), tours: boss ? 45 : 30, gemmes: boss ? 300 + 20 * N : 50 + 5 * N, tickets: boss ? 1 : 0, parEtoile: 30 + 2 * N, choix: N % 10 ? '' : N === NB ? 'SSR' : 'SR', mod: '', ennemis: [],
     ia: N <= 5 ? 0 : N <= 15 ? 60 : N <= 30 ? 200 : 400, decor: N % 5 ? ['ruines', 'jardin', 'givre', 'abysses', 'braise'][Math.floor((N - 1) / 10) % 5] : 'trone' };
-  let pool = D.ordre.filter(n => N > 25 || (N > 10 ? rar(n) !== 'SSR' : rar(n) === 'R')); const PB = D.ordre.filter(n => rar(n) !== 'R'), piocher = L => { const n = L.splice(de(L.length), 1)[0]; pool = pool.filter(x => x !== n); E.ennemis.push(n); };
+  /* Joker, seul sans element, n'est pas tire : les etages restent ceux du PC */
+  let pool = D.ordre.filter(n => D.persos[n].el && (N > 25 || (N > 10 ? rar(n) !== 'SSR' : rar(n) === 'R'))); const PB = D.ordre.filter(n => D.persos[n].el && rar(n) !== 'R'), piocher = L => { const n = L.splice(de(L.length), 1)[0]; pool = pool.filter(x => x !== n); E.ennemis.push(n); };
   if (boss) { piocher(PB); if (boss === 'jumeaux') piocher(PB); for (let k = boss === 'jumeaux' ? 1 : 2; k--;) piocher(pool); }
   else {
     if (N > 10) { E.mod = MODIF[1 + de(6)]; if (E.mod === 'meme') { const L = ['Eau', 'Feu', 'Foudre', 'Glace'].map(el => pool.filter(n => D.persos[n].el === el)).filter(x => x.length >= 4); if (L.length) pool = L[de(L.length)]; else E.mod = 'attaque'; } }

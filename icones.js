@@ -30,6 +30,7 @@ export const I = {
   'CHOC THERMIQUE': t('M12 1.500 20.500 4v8c0 5-3.500 8.500-8.500 10.500C7 20.500 3.500 17 3.500 12V4zM13 3.500 9.500 9.500l4 2.500-3.500 8 7-9.500-4.200-2.500 2-3.600z'),
   VAPEUR: t('M6.500 19a5 5 0 0 1-.4-9.980 6.500 6.500 0 0 1 12.300-1.100A5.600 5.600 0 0 1 17.500 19zM4 21h10v1.800H4zM16 21h4v1.800h-4z'),
   AURORE: t('M12 21.500C4.500 16 1.500 12.300 1.500 8a5.500 5.500 0 0 1 10.500-2.300A5.500 5.500 0 0 1 22.500 8c0 4.300-3 8-10.500 13.500zM10.700 8v2.700H8v2.600h2.700V16h2.600v-2.700H16v-2.600h-2.700V8z'),
+  des: t('M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm3 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'),
   attaque: t('M21.500 2.500 20 8 10.500 17.500l-4-4L16 4zM5 13l6 6-1.700 1.700-2-2-3.300 3.300L2 20l3.300-3.300-2-2z'),
   garde: t('M12 1.500 20.500 4v8c0 5-3.500 8.500-8.500 10.500C7 20.500 3.500 17 3.500 12V4zM12 5 7 6.500V12c0 3 1.800 5.200 5 6.700z'),
   zone: l('M12 13v8M12 21l-3-3M12 21l3-3M5 11v6M5 17l-2.500-2.500M5 17l2.500-2.500M19 11v6M19 17l-2.500-2.500M19 17l2.500-2.500', 2.200) + t('M12 1l2.500 4.500L12 10 9.500 5.500z'),
@@ -53,5 +54,5 @@ export const I = {
 export const icone = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">${I[n] || ''}</svg>`;
 export const PASSIF_IC = { fureur: 'rage', premierSang: 'croc', sangFroid: 'croc', aguerri: 'provocation', exploiteur: 'oeil', rebond: 'bouclier', debutFort: 'haut', vaBanque: 'coupDeGrace', combo: 'haut', rage: 'rage', regeneration: 'AURORE', larve: 'larve' };
 export const icPassif = p => p.reac || PASSIF_IC[p.t] || p.t;
-export const COUL = { Feu: '#ff5a1f', Eau: '#22a4ff', Foudre: '#ffc928', Glace: '#a5e6ff' };
+export const COUL = { Feu: '#ff5a1f', Eau: '#22a4ff', Foudre: '#ffc928', Glace: '#a5e6ff', '': '#ffd24a' }; /* '' : Joker n'a pas d'element */
 export const COULR = { EXPLOSION: '#ff6a1f', 'ÉLECTROCUTION': '#ffd52e', GEL: '#8fdcff', 'CHOC THERMIQUE': '#ff8d5c', VAPEUR: '#dfe8f5', AURORE: '#6ff0b4' };

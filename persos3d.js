@@ -6,10 +6,11 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { souder } from './souder.js';
 
+const TENUE = .8; /* seconde du clip garde ou Akatsuki se fige pendant son contre */
 const draco = new DRACOLoader().setDecoderPath('lib/draco/');
 export const chargeur = new GLTFLoader().setDRACOLoader(draco);
 export const temps = { value: 0 };
-export const CHALEUR = { Feu: [1, .30, .04, 2], Eau: [.15, .55, 1, 1], Foudre: [1, .72, .12, 1.1], Glace: [.22, .62, 1, .9] };
+export const CHALEUR = { '': [1, .72, .2, .9], Feu: [1, .30, .04, 2], Eau: [.15, .55, 1, 1], Foudre: [1, .72, .12, 1.1], Glace: [.22, .62, 1, .9] };
 
 const SOMMET = `
 #include <common>
@@ -173,7 +174,12 @@ export class Perso3D {
     this.action = a; this.nom = nom; return c.duration / vitesse;
   }
   avancer(dt) {
+    if (this.tenue && !this.gardeVue && this.action) { this.action.paused = false; this.tenue = false; }
     this.melange.update(dt);
+    if (this.gardeVue && this.clips.garde && !this.mort) { /* Akatsuki reste en garde tant que son contre est pret */
+      if (this.nom === 'idle') this.jouer('garde', { fondu: .2 });
+      if (this.nom === 'garde' && this.action.time >= TENUE) { this.action.time = TENUE; this.action.paused = true; this.tenue = true; }
+    }
     if (this.nom !== 'idle' && this.nom !== 'mort' && this.action && this.action.time >= this.action.getClip().duration - .16) this.jouer('idle', { boucle: true, fondu: .22 });
     const J = this.infos.mines?.[this.nom] || {}, im = this.action ? this.action.time * 30 : 0;
     for (const o of this.mines) for (const m in o.morphTargetDictionary) {

@@ -7,6 +7,7 @@ import { CODES } from './matieres_fx.js';
 import { Partitions, AURAS, partitionPassif, partitionConsequence } from './partitions.js';
 import { bruit } from './bruit.js';
 import { V, M, Q4, IDENTITE, plus, moins, fois, neg, copie, Al, Gauss, Pal, Arret, Lames, Coups, MatiereDe, EMat, EVol, EstFeu, EstRoche, EstGlace, MatRoche, SymboleEffet, deReper } from './outils_fx.js';
+import { partitionJoker } from './joker_fx.js';
 
 const lin = h => [0, 2, 4].map(k => ((parseInt(h.slice(k, k + 2), 16) / 255 + .055) / 1.055) ** 2.4), TEINTES = { feu: ['4a1a2b', 'a81c1f', 'f2440f', 'ff991a', 'fff29e'], gris: ['66669e', '9ea1d6', 'd6def7', 'ffffff', 'ffffff'], eau: ['0a3394', '1775db', '6bd1fa', 'ffffff', 'ffffff'] };
 const PLANCHES = { feu_explo1: ['explosion1', 30, 0, 'feu'], feu_explo2: ['explosion2', 30, 0, 'feu'], feu_foyer: ['flamme', 24, 1, 'feu'], feu_meche: ['meche', 16, 0, 'feu'], nuage: ['fumee', 30, 0, 'gris'], gerbe: ['gerbe', 30, 0, 'eau'], rouleau: ['vague', 30, 0, 'eau'] };
@@ -69,7 +70,7 @@ class ActeurFx {
 }
 
 class Base {
-  constructor(moteur) { Object.assign(this, { m: moteur, F: 0, Fin: 60, bPermanent: false, E: EMat.Feu, Nom: '', Acteur: null, Cibles: [], N: 1, O: V(0, 0, 0), Av: V(1, 0, 0), Dr: V(0, 1, 0), Etire: 0, Partition: [], Cartes: [], Nuees: {}, Rubans: [], Essaims: {}, Doubles: [], Tension: 0, EtatsVus: { Lames: 0, Deuil: 0, Bulle: 0, Brume: 0, bVise: false, Lie: null } }); }
+  constructor(moteur) { Object.assign(this, { m: moteur, F: 0, Fin: 60, bPermanent: false, E: EMat.Feu, Nom: '', Acteur: null, Cibles: [], N: 1, O: V(0, 0, 0), Av: V(1, 0, 0), Dr: V(0, 1, 0), Etire: 0, Partition: [], Cartes: [], Nuees: {}, Rubans: [], Essaims: {}, Doubles: [], Tension: 0, EtatsVus: { Lames: 0, Deuil: 0, Bulle: 0, Brume: 0, Rage: 0, bVise: false, bRagePrete: false, bContre: false, Lie: null } }); }
   get Cam() { return this.m.Cam; } get CamD() { return this.m.CamD; } get CamH() { return this.m.CamH; }
   P(X, Y, Z) { const t = M.Clamp((Y - .9) / 1.2, 0, 1), k = Y * 100 + this.Etire * t * t * (3 - 2 * t); return V(this.O.X + this.Dr.X * X * 100 + this.Av.X * k, this.O.Y + this.Dr.Y * X * 100 + this.Av.Y * k, this.O.Z + Z * 100); }
   Ci(k) { const c = this.Cibles[k]; return c ? c.pieds() : this.P(0, 2.45, 0); }
@@ -146,7 +147,7 @@ class Base {
           case EVol.Sol: r = M.MakeFromXZ(H, this.Av).fois(Q4(X, t * .03)); break;
           default: r = M.MakeFromXZ(vis, this.CamH);
         }
-        const n0 = M.Clamp(t / 4, 0, 1) - 1, g = v.Taille * Math.max(.01, 1 + 2.7 * n0 * n0 * n0 + 1.7 * n0 * n0); if (nb >= C.instanceMatrix.count) this.m.agrandir(q); const c = q.C;
+        const n0 = M.Clamp(t / 4, 0, 1) - 1, g = v.Taille * Math.max(.01, 1 + 2.7 * n0 * n0 * n0 + 1.7 * n0 * n0); if (nb >= q.C.instanceMatrix.count) this.m.agrandir(q); const c = q.C;
         this.poser(MTX, r, p, v.Pose === EVol.Dalle ? g * .02 : g, g, g * aile); c.setMatrixAt(nb, MTX); c.geometry.attributes.fonte.array[nb] = 1 - M.Clamp(reste / Math.min(6, .4 * (v.Duree + v.Tient)), 0, 1); nb++;
       }
       q.C.count = nb; q.C.visible = nb > 0 && !this.cache && !(this.bPermanent && n.startsWith('maillon_') && (n.startsWith(`maillon_${EMat.Rouge}_`) ? this.prov : this.EtatsVus.Lie)?.X.racine.visible === false); /* une chaine dont l'autre bout est hors du plan ne traverse pas l'image */ q.C.instanceMatrix.needsUpdate = true; q.C.geometry.attributes.fonte.needsUpdate = true;
@@ -206,7 +207,7 @@ export class Effet extends Partitions(Base) {
   }
   /* ce qui dure : bouclier, vise, lien, lames de vengeance, deuil, provocation */
   etats(S, prov) {
-    const cle = JSON.stringify([S.Lames, S.Deuil, S.Bulle, S.Brume, S.bVise, S.Lie?.X.id, prov?.X.id]); if (cle === this.cle) return; const accroche = prov && prov !== this.prov; this.cle = cle; this.prov = prov;
+    const cle = JSON.stringify([S.Lames, S.Deuil, S.Bulle, S.Brume, S.Rage, S.bRagePrete, S.bContre, S.bVise, S.Lie?.X.id, prov?.X.id]); if (cle === this.cle) return; const accroche = prov && prov !== this.prov; this.cle = cle; this.prov = prov;
     for (const n in this.Essaims) for (const v of this.Essaims[n].V) { v.Tient = 0; v.Duree = Math.min(v.Duree, this.F - v.F0 + 4); } for (const k of this.Cartes) if (k.bMarque) { k.bMarque = false; k.Duree = this.F - k.F0 + 1; }
     const avant = this.EtatsVus; this.EtatsVus = S; this.PoserEtats(avant); if (prov) this.Chaine(prov, EMat.Rouge, .30, accroche);
   }
@@ -257,8 +258,8 @@ export class MoteurFx {
   fx(X) { return X.fx ??= new ActeurFx(X, this); }
   #neuf(X, cibles, E) { const e = new Effet(this); e.Acteur = this.fx(X); e.Cibles = cibles.map(c => this.fx(c)); e.Nom = X.cle.toLowerCase(); e.E = E ?? MatiereDe(e.Nom); this.L.push(e); return e; }
   /* un coup. cibles : la cible, puis les autres touches, puis le reste du camp. depart : secondes avant le clip. elan : metres parcourus avant de frapper. */
-  lancer(X, cibles, n, clip, depart = 0, elan = 0, maison = X.racine.position) {
-    const e = this.#neuf(X, cibles), p = ue(maison), soi = cibles[0] === X, v = soi ? e.Acteur.GetActorForwardVector() : moins(e.Ci(0), p); v.Z = 0; const dist = soi ? 245 : v.Size(); e.N = M.Clamp(n, 1, cibles.length); e.Av = v.GetSafeNormal(); e.Dr = M.CrossProduct(V(0, 0, 1), e.Av); e.O = plus(p, fois(e.Av, elan * 100)); e.O.Z = 0; e.Etire = Math.max(0, dist - elan * 100 - 245); e.F = -depart * 30; e.Ecrire(clip); e.Partition.sort((a, b) => a.F - b.F); return e;
+  lancer(X, cibles, n, clip, depart = 0, elan = 0, maison = X.racine.position, mat = '') {
+    const e = this.#neuf(X, cibles), p = ue(maison), soi = cibles[0] === X, v = soi ? e.Acteur.GetActorForwardVector() : moins(e.Ci(0), p); v.Z = 0; const dist = soi ? 245 : v.Size(); e.N = M.Clamp(n, 1, cibles.length); e.Av = v.GetSafeNormal(); e.Dr = M.CrossProduct(V(0, 0, 1), e.Av); e.O = plus(p, fois(e.Av, elan * 100)); e.O.Z = 0; e.Etire = Math.max(0, dist - elan * 100 - 245); e.F = -depart * 30; if (mat) e.E = EMat[mat]; if (X.cle === 'Joker') partitionJoker(e, clip); else e.Ecrire(clip); e.Partition.sort((a, b) => a.F - b.F); return e;
   }
   static impact(cle, clip) { return (Coups(cle.toLowerCase()).Find(clip)?.Impact ?? 12) / 30; }
   static contact(cle, clip) { return !!Coups(cle.toLowerCase()).Find(clip)?.bContact; }

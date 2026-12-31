@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Effets } from './effets.js';
+import { pieces } from './joker_fx.js';
 import { MoteurFx, ue } from './moteur_fx.js';
 import { V, EMat, EVol, fois, plus } from './outils_fx.js';
 const MAT = { Coup: 'Blanc', Vapeur: 'Blanc', Aurore: 'Jade', Soin: 'Jade', Garde: 'Glace', Fumee: 'Cendre', Rage: 'Rouge' }, em = p => EMat[MAT[p] || p] ?? EMat.Blanc;
@@ -23,6 +24,7 @@ export class EffetsJeu extends Effets {
   impact(pos, el, fort = 1) { const co = em(el || 'Coup'), p = ue(pos); this.secousse = Math.max(this.secousse, .1 + .1 * fort); this.m.libre_(pos, co, e => { e.Eclair(p, .55 + .2 * fort, co); if (el) e.Bouffee(p, .45 + .2 * fort, co, 14); e.Onde(V(p.X, p.Y, 0), .9 + .4 * fort, co); e.Braises(p, 14, 1.8, co); }); }
   /* sur un perso */
   soigne(X) { this.m.geste(X, 'Jade', (e, M) => { e.Aura(0, M.Jade); e.Gerbe('coeur', M.Rouge, EVol.Face, 4, .2, e.H(0), .9, 26, M.Blanc); }); }
+  argent(X, nb) { this.m.geste(X, 'Or', e => pieces(e, nb)); }
   garde(X) { this.m.geste(X, 'Glace', (e, M) => { e.Bulle(plus(e.Ci(0), V(0, 0, 95)), 1.15, 26, M.Glace, false); e.Eclair(e.H(0), .5, M.Glace); e.Onde(e.Ci(0), 1.3, M.Glace); }); }
   fusion() { }
 }

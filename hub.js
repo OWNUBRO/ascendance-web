@@ -18,7 +18,7 @@ export function creerHub({ D, P, V, F, S, jeu, compte, synchro }) {
   const racine = $('#hub'), J = P.JOUABLES, d = n => D.persos[n], U = { col: { sel: '', filtre: 'TOUTES', el: 'TOUS', mot: '', eus: false }, eq: '', pro: { n: '', onglet: 'coups', retour: 'collection' }, inv: { b: 'standard', sel: '', taux: false, arme: 0, change: false }, mis: 'jour', ch: 0, exp: { dep: [], vu: '', ab: false, aide: '' }, duel: { eq: [], vu: '', el: 'TOUS', attend: false }, pvp: { etat: '', code: '', hote: false }, pas: -1 };
   let page = '', pile = [], gemmesVues = P.p.gemmes; const max = {}; for (const s of ['pv', 'pc', 'atk', 'def', 'vit']) max[s] = Math.max(...J.map(n => d(n)[s]));
   // ---------- morceaux communs
-  const stats = (n, c = COULE[d(n).el]) => `<div class="stats">${[['PV', 'pv'], ['PC', 'pc'], ['ATQ', 'atk'], ['DEF', 'def'], ['VIT', 'vit']].map(([t, s]) => `<div><small>${t}</small><b>${nb(d(n)[s])}</b>${barre(d(n)[s] / max[s], c)}</div>`).join('')}</div>`;
+  const stats = (n, c = COULE[d(n).el]) => `<div class="stats">${[['PV', 'pv'], ...(d(n).pc ? [['PC', 'pc']] : []), ['ATQ', 'atk'], ['DEF', 'def'], ['VIT', 'vit']].map(([t, s]) => `<div><small>${t}</small><b>${nb(d(n)[s])}</b>${barre(d(n)[s] / max[s], c)}</div>`).join('')}</div>`;
   const sort = (n, s) => kitSort(s, X.nomSort(D, n, s), COULE[d(n).el]);
   const ordreSorts = n => [...d(n).sorts].sort((a, b) => a.id.startsWith('AttaqueElementaire') - b.id.startsWith('AttaqueElementaire'));
   const passif = n => `<h4 class="j">PASSIF</h4><div class="kit" style="--c:${JAUNE}"><b>${esc(d(n).passif.nom)}</b><p>${esc(d(n).passif.desc)}</p></div>`;
