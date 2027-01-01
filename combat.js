@@ -22,6 +22,13 @@ function timbre(nom, c) { // symbole en grand, cercle d'encre et trait clair
   im.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="160" height="160" fill="${c}" color="${c}" fill-rule="evenodd">${I[nom]}</svg>`); return t;
 }
 
+/* attaque de zone sur une equipe liee : chacun recoit une part de chaque coup, on n'affiche qu'un seul total par perso */
+export function reunir(ev, etat) {
+  const a = ev.find(e => e.t === 'action'), part = e => e.t === 'degats' && !e.reac && e.chaine === undefined && !e.riposte && !e.bombe && !e.echo && !e.pacte; if (!a || !etat.persos[a.id].sorts[a.sort]?.aoe || !ev.some(e => part(e) && e.lien !== undefined)) return ev;
+  const ids = new Set(ev.filter(e => part(e) && e.lien !== undefined).map(e => e.id)), vus = {}, R = [];
+  for (const e of ev) { if (!part(e) || !ids.has(e.id)) { R.push(e); continue; } const v = vus[e.id]; if (v) Object.assign(v, { n: v.n + e.n, absorbe: v.absorbe + e.absorbe, pv: e.pv, bouclier: e.bouclier, mort: e.mort }); else { vus[e.id] = { ...e }; delete vus[e.id].lien; R.push(vus[e.id]); } }
+  return R;
+}
 export class Combat3D {
   constructor(scene, donnees) { this.s = scene; this.D = donnees; this.g = new T.Group(); scene.scene.add(this.g); this.fx = new EffetsJeu(scene, scene.simple); this.vues = {}; this.P = []; this.cam = { pos: V(0, 3, 9), but: V(0, 1, 0), pv: V(0, 3, 9), bv: V(0, 1, 0), force: 5, fov: 38, fv: 38 }; this.anim = []; this.attentes = []; this.t = 0; this.moi = 0; this.allure = 1; /* vitesse choisie par le joueur */ }
   attendre(s) { return new Promise(r => this.attentes.push({ t: this.t + s, r })); } // en temps du jeu, donc suit les ralentis
@@ -97,6 +104,7 @@ export class Combat3D {
       if (att === null) return; const X = this.P[att], c = coup; att = null; if (X) X.enCoup = false; if (!X || X.mort) return; const reste = Math.max(.12, Math.min(.75, c.fin - this.t)); if (!vite) await this.attendre(reste);
       if (c.bouge) { const a = X.racine.position.clone(); X.racine.rotation.y = X.cap; await this.mouvement(.34, k => { X.racine.position.lerpVectors(a, X.maison, doux(k)); }); X.racine.position.copy(X.maison); }
     };
+    ev = reunir(ev, etat);
     for (let i = 0; i < ev.length; i++) {
       const e = ev[i], suite = ev[i + 1]; if (jeton !== this.jeton) return;
       if (e.t === 'action') {
@@ -115,7 +123,7 @@ export class Combat3D {
       else if (e.t === 'degats') {
         if (coup?.double && touches === 1 && e.id === coup.sur) await this.attendre(Math.max(0, coup.frappe + 13 / 30 - this.t)); if (coup) coup.sur = e.id;
         const X = this.P[e.id], p = this.centre(e.id), n = e.n + e.absorbe, fort = Math.min(2, n / (etat.persos[e.id].pvMax * .16));
-        if (e.reac) this.fx.eclats(p, 'Coup', 10); else if (e.boss) this.fx.impact(p, null, 1); else if (e.fil !== undefined || e.lien !== undefined && e.lien !== false) { this.planGroupe(X.camp, touches < 2); if (typeof e.fil === 'number') this.fx.eclair(this.centre(e.fil), p, .4, .06, 'Garde'); await this.attendre(.12); this.fx.eclats(p, 'Garde', 10); } else if (e.bombe) this.fx.impact(p, 'Feu', 1.2); else if (e.pacte || e.dette) this.fx.eclats(p, 'Rage', 12); else if (e.echo || e.riposte || e.souffle || e.clone) { this.planCible(e.id); await this.attendre(.25); this.fx.impact(p, this.P[e.par].el, .8); }
+        if (e.reac) { if (e.lien !== undefined) this.planGroupe(X.camp, false); this.fx.eclats(p, 'Coup', 10); } else if (e.boss) this.fx.impact(p, null, 1); else if (e.fil !== undefined || e.lien !== undefined && e.lien !== false) { this.planGroupe(X.camp, touches < 2); if (typeof e.fil === 'number') this.fx.eclair(this.centre(e.fil), p, .4, .06, 'Garde'); await this.attendre(.12); this.fx.eclats(p, 'Garde', 10); } else if (e.bombe) this.fx.impact(p, 'Feu', 1.2); else if (e.pacte || e.dette) this.fx.eclats(p, 'Rage', 12); else if (e.echo || e.riposte || e.souffle || e.clone) { this.planCible(e.id); await this.attendre(.25); this.fx.impact(p, this.P[e.par].el, .8); }
        
         else { if (e.chaine !== undefined) { if (this.enScene && !this.enScene.has(e.id)) this.cadreCibles(this.P.filter(q => q.camp === X.camp && !q.mort).map(q => q.id), this.att); await this.attendre(.12); this.fx.eclair(this.centre(e.chaine), p, .3, .1, this.element || this.P[e.par].el); } if (e.fission) await this.attendre(.18); this.fx.secousse = Math.max(this.fx.secousse, .1 + .1 * fort); }
         touches++; son(this.element && !e.reac ? `impact_${this.element.toLowerCase()}` : 'son_impact', .55 + .2 * fort, .94 + Math.random() * .12); if (e.absorbe > 0) this.fx.garde(X);

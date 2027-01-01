@@ -87,6 +87,7 @@ function multiplicateur(e, a, c) { // tout ce qui multiplie un coup, sans consom
   if ((q = passif(a, 'sangFroid')) && a.pv / a.pvMax * 100 < q.seuil) m *= 1 + q.v / 100;
   if (a.prochainX2) m *= 2;
   if (q = passif(a, 'rage')) m *= 1 + a.rage * q.v / 100;
+  if (c.abri >= 0) m *= ABRI;
   if (q = passif(c, 'aguerri')) m *= 1 - Math.min((c.rencontres[a.id] || 0) * q.v, q.max) / 100;
   if ((q = passif(a, 'chasseur')) && c.pv / c.pvMax < a.pv / a.pvMax) m *= 1 + q.v / 100;
   if (passif(a, 'karma') && a.subi > a.inflige) m *= 1 + a.passif.v / 100;
@@ -122,15 +123,17 @@ function relever(e, c, ev) { // Taran : ses ancetres le relevent, une fois
   if (c.pv > 0 || c.releve || !passif(c, 'ancetres')) return; c.releve = true; c.pv = Math.max(1, R(c.pvMax * c.passif.v / 100)); ev.apres = { t: 'passif', id: c.id, quoi: 'ancetres', pv: c.pv };
 }
 const suite = ev => { if (ev.apres) { ev.push(ev.apres); delete ev.apres; } };
+const ABRI = .7; // part des degats que subit celui qui abrite un allie
 const garant = (e, c) => e.persos.find(p => p.abri === c.id && p.pv > 0) || c; // Nereus prend les degats a la place de l'allie qu'il abrite
 function abrite(e, c, ev) { const g = garant(e, c); if (g !== c && !ev.some(x => x.t === 'abrite' && x.sur === c.id)) ev.push({ t: 'abrite', id: g.id, sur: c.id }); return g; }
 function esquive(e, a, c, ev) { // Kagero : toute l'attaque passe dans le clone, qui explose sur l'attaquant
   if (c.cloneBrise) return true; if (!c.clone) return false;
   const n = R(c.pvMax * c.clone / 100); c.clone = 0; c.cloneBrise = true; ev.push({ t: 'clone', id: c.id, sur: a.id }); infliger(e, a, n, ev, { par: c.id, clone: true }); return true;
 }
+export const lies = (e, c) => { const L = e.liens.find(l => l.ids.includes(c.id)), M = L ? L.ids.map(i => e.persos[i]).filter(vivant) : []; return M.length > 1 ? M : null; }; // ceux qui partagent ses degats
 function infliger(e, c, d, ev, extra) { // un lien partage le coup a parts egales entre ceux qui restent
   if (d <= 0) return 0; c = abrite(e, c, ev);
-  const L = e.liens.find(l => l.ids.includes(c.id)), M = L ? L.ids.map(i => e.persos[i]).filter(vivant) : null; if (!M || M.length < 2) return encaisser(e, c, d, ev, extra);
+  const M = lies(e, c); if (!M) return encaisser(e, c, d, ev, extra);
   const part = Math.max(1, R(d / M.length)); let r = 0; for (const m of M) { const n = encaisser(e, m, part, ev, m === c ? extra : { ...extra, lien: c.id }); if (m === c) r = n; } return r;
 }
 const bas = (e, c) => e.tuto ? Math.min(c.pv, R(c.pvMax / 4)) : 0; // pendant les tours ecrits du tutoriel, personne ne meurt
@@ -211,12 +214,14 @@ function reagir(e, a, c, ev, s = null) { // un sort du meme element que le sol l
     let dit = false; const subir = (p, f) => { // Edvard prend la reaction de ses allies, a moitie
       if (!vivant(p) || p.cloneBrise || protege(p)) return; const g = vivants(e, p.camp).find(x => x !== p && x.passif.t === 'serment' && !protege(x)); if (!g || p.passif.t === 'serment') return f(p, 1);
       if (!dit) ev.push({ t: 'passif', id: g.id, quoi: 'serment', sur: p.id }); dit = true; f(g, .5); };
-    if (nom === 'EXPLOSION') subir(c, (p, x) => brut(e, p, base * SOL.explosion * k * x, ev, { reac: nom, par: a.id }));
-    else if (nom === 'ÉLECTROCUTION') { for (const p of vivants(e, 1 - a.camp)) subir(p, (q, x) => brut(e, q, base * SOL.electro * k * x, ev, { reac: nom, par: a.id })); }
+    const parts = new Map(), heurter = (p, d) => { const M = lies(e, p); if (!M) return brut(e, p, d, ev, { reac: nom, par: a.id }); for (const m of M) parts.set(m, (parts.get(m) || 0) + d / M.length); }; // un lien partage aussi la reaction, chacun n'est touche qu'une fois
+    if (nom === 'EXPLOSION') subir(c, (p, x) => heurter(p, base * SOL.explosion * k * x));
+    else if (nom === 'ÉLECTROCUTION') { for (const p of vivants(e, 1 - a.camp)) subir(p, (q, x) => heurter(q, base * SOL.electro * k * x)); }
     else if (nom === 'GEL') subir(c, (p, x) => { if (impassible(p)) return; p.init -= SOL.gel * k * x * leger(e, p); ev.push({ t: 'gel', id: p.id }); });
     else if (nom === 'CHOC THERMIQUE') subir(c, p => { e.fendues = e.fendues.filter(i => i !== p.id); for (let i = 0; i < coups; i++) e.fendues.push(p.id); ev.push({ t: 'fendu', id: p.id }); });
     else if (nom === 'VAPEUR') { e.brume[a.camp] = Math.max(e.brume[a.camp], Math.min(2, coups)); ev.push({ t: 'brume', camp: a.camp, n: e.brume[a.camp] }); }
     else for (const p of vivants(e, a.camp)) soigner(p, R(base * SOL.aurore * k), ev);
+    for (const [m, d] of parts) brut(e, m, d, ev, { reac: nom, par: a.id, lien: c.id });
   };
   if (nom) choc(nom); else if (avant !== e.sol) ev.push({ t: 'sol', el: e.sol });
   if (zap && nom !== 'ÉLECTROCUTION') { zap.buffs = zap.buffs.filter(b => b.t !== 'trempe'); ev.push({ t: 'zap', id: zap.id }); c = zap; choc('ÉLECTROCUTION'); }
@@ -232,7 +237,8 @@ function frapper(e, a, c, s, ev, coups) { // toute l'action est reduite, zone co
 export const muet = p => p.buffs.some(b => b.t === 'silence');
 export const cout = (e, p, s) => { const q = equipier(e, p, 'efficacite'); return q ? Math.max(0, R(s.cout * (1 - q.v / 100))) : s.cout; }; // Cyrus
 export const boutique = p => !!p.sorts[0] && p.sorts[0].prix !== undefined; // Joker : ses sorts sont des achats, payes en argent
-export const peutLancer = (e, p, s) => !(p.cd[s.id] > 0) && p.argent >= (s.prix || 0) && !muet(p) && p.pc >= cout(e, p, s);
+export const zoneInterdite = (e, p, s) => !!s.aoe && s.type !== 'buff' && !!p.provoque?.duel && vivant(e.persos[p.provoque.par]); // en duel, pas d'attaque de zone
+export const peutLancer = (e, p, s) => !zoneInterdite(e, p, s) && !(p.cd[s.id] > 0) && p.argent >= (s.prix || 0) && !muet(p) && p.pc >= cout(e, p, s);
 const SURSOI = ['doubleOuRien', 'buffHasard', 'boostTotal', 'verrou', 'posture', 'distorsion', 'lien', 'rempart', 'reinit']; // le sort touche tout le monde ou soi : rien a viser
 export const viseAllie = s => !!s && s.type === 'buff';
 export function cibles(e, p, s) {
@@ -307,7 +313,7 @@ function coupDeSort(e, a, vise, s, ev, k = 1) { // k : part du coup (2e coup de 
   if (s.eff === 'trempe' && vivant(c)) { c.buffs = c.buffs.filter(b => b.t !== 'trempe'); c.buffs.push({ t: 'trempe', tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'trempe', id: c.id }); }
   if (s.eff === 'malediction') { c.buffs = c.buffs.filter(b => b.t !== 'malediction'); c.buffs.push({ t: 'malediction', tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'malediction', id: c.id }); }
   if (s.eff === 'charme') { c.charme = true; ev.push({ t: 'charme', id: c.id, par: a.id }); }
-  if (s.eff === 'duel') { c.provoque = { par: a.id, tours: dureeMal(e, c, s.duree), duel: true }; a.provoque = { par: c.id, tours: s.duree, duel: true }; ev.push({ t: 'duel', id: c.id, par: a.id }); }
+  if (s.eff === 'duel') { c.provoque = { par: a.id, tours: dureeMal(e, c, s.duree), duel: true }; a.provoque = { par: c.id, tours: s.duree, duel: true }; ev.push({ t: 'duel', id: c.id, par: a.id }); if (passif(a, 'fureur')) { a.coups[c.id] = (a.coups[c.id] || 0) + 1; ev.push({ t: 'passif', id: a.id, quoi: 'fureur', sur: c.id, n: a.coups[c.id] }); } }
   if (s.eff === 'traque' && vivant(c)) { a.traque = { c: c.id, nb: s.nb, v: s.v }; ev.push({ t: 'traque', id: c.id, par: a.id }); }
   if (s.eff === 'provocation') { c.provoque = { par: a.id, tours: 1, tient: true }; /* tient : jusqu'au prochain tour du provocateur, quel que soit le nombre de tours que joue la cible */ ev.push({ t: 'provoque', id: c.id, par: a.id }); }
   if (vivant(c)) talion(e, a, c, s, ev);

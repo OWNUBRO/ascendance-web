@@ -91,3 +91,7 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 - Sylas, puissance de ses attaques : Élémentaire 10 devient 15, Zone 5 devient 7, Morsure 10 devient 18. Son Attaque et son passif ne changent pas. La Morsure apprise par un autre perso en Expédition reste à 10. Décidé le 2027-01-01.
 - Surcharge, de Zephyrine, Aurelle, Cyrus et Marlo : +1,25 % de dégâts par PC dépensé au-delà du coût, au lieu de +1 %. Décidé le 2027-01-01.
 - Lien, de Brannok : il tient jusqu'au prochain tour du lanceur, ou sa mort, comme la provocation. Avant, il ne durait que pendant le tour du perso suivant. Décidé le 2027-01-01.
+- Lien : il partage aussi les dégâts des réactions, Explosion et Électrocution. Décidé le 2027-01-01.
+- Duel, de Scarlet : pendant le duel, ni elle ni l'adversaire ne peuvent lancer d'attaque de zone, et le sort pose une flamme, soit un coup de plus compté pour son passif. Décidé le 2027-01-01.
+- Nereus : son passif réduit de 12 % par coup reçu au lieu de 7 %, toujours 60 % au maximum. Pendant Abri, il subit 30 % de dégâts en moins. Décidé le 2027-01-01.
+- Coup de grâce : les dégâts x4,5 demandent moins de 20 % des PV de la cible, au lieu de 25 %. Décidé le 2027-01-01.
