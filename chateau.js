@@ -7,14 +7,14 @@ const NOMBOSS = ['prisme', 'horloger', 'sorciere', 'colosse', 'jumeaux', 'marion
 export const niveauConseille = n => { for (let i = 1; i < COURBE.length; i++) { const [a, x] = COURBE[i - 1], [b, y] = COURBE[i]; if (n <= b) return Math.round(x + (y - x) * (n - a) / (b - a)); } return 50; };
 export const doublonsConseilles = n => n <= 40 ? 0 : n >= NB ? 5 : 2 + Math.floor((n - 41) / 3);
 export const flux = graine => { let g = graine >>> 0; const F = new Float32Array(1), I = new Uint32Array(F.buffer); const f = () => { g = (Math.imul(g, 196314165) + 907633515) >>> 0; I[0] = 0x3F800000 | (g >>> 9); return F[0] - 1; }, de = n => Math.trunc(f() * n); de.f = f; return de; }; // FRandomStream d'Unreal : le meme tirage
-const lus = {};
+const lus = {}, WEB = ['Joker', 'Zahir', 'Ottilie', 'Acheron', 'Nyx'];
 export function etage(N, D) {
   if (lus[N]) return lus[N];
   const de = flux(N * 7919 + 17), boss = N % ECART === 0 ? NOMBOSS[N / ECART - 1] : '', force = FORCE[N - 1], niveau = niveauConseille(N), rar = n => D.persos[n].rarete;
   const E = { n: N, boss, niveau, doublons: doublonsConseilles(N), bonus: niveau - 1, multPV: (1 + .006 * (niveau - 1)) * force, multAtk: 1 + .5 * (force - 1), tours: boss ? 45 : 30, gemmes: boss ? 300 + 20 * N : 50 + 5 * N, tickets: boss ? 1 : 0, parEtoile: 30 + 2 * N, choix: N % 10 ? '' : N === NB ? 'SSR' : 'SR', mod: '', ennemis: [],
     ia: N <= 5 ? 0 : N <= 15 ? 60 : N <= 30 ? 200 : 400, decor: N % 5 ? ['ruines', 'jardin', 'givre', 'abysses', 'braise'][Math.floor((N - 1) / 10) % 5] : 'trone' };
-  /* Joker, seul sans element, n'est pas tire : les etages restent ceux du PC */
-  let pool = D.ordre.filter(n => D.persos[n].el && (N > 25 || (N > 10 ? rar(n) !== 'SSR' : rar(n) === 'R'))); const PB = D.ordre.filter(n => D.persos[n].el && rar(n) !== 'R'), piocher = L => { const n = L.splice(de(L.length), 1)[0]; pool = pool.filter(x => x !== n); E.ennemis.push(n); };
+  /* Joker et les quatre persos du web ne sont pas tires : les etages restent ceux du PC */
+  const ordre = D.ordre.filter(n => !WEB.includes(n)); let pool = ordre.filter(n => (N > 25 || (N > 10 ? rar(n) !== 'SSR' : rar(n) === 'R'))); const PB = ordre.filter(n => rar(n) !== 'R'), piocher = L => { const n = L.splice(de(L.length), 1)[0]; pool = pool.filter(x => x !== n); E.ennemis.push(n); };
   if (boss) { piocher(PB); if (boss === 'jumeaux') piocher(PB); for (let k = boss === 'jumeaux' ? 1 : 2; k--;) piocher(pool); }
   else {
     if (N > 10) { E.mod = MODIF[1 + de(6)]; if (E.mod === 'meme') { const L = ['Eau', 'Feu', 'Foudre', 'Glace'].map(el => pool.filter(n => D.persos[n].el === el)).filter(x => x.length >= 4); if (L.length) pool = L[de(L.length)]; else E.mod = 'attaque'; } }

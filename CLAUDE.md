@@ -34,7 +34,7 @@ Site : https://ownubro.github.io/ascendance-web/ . GitHub Pages sert la branche 
 
 | Fichier | Rôle |
 |---|---|
-| `data.json` | Les 48 persos : stats, sorts, passifs, textes |
+| `data.json` | Les 53 persos : stats, sorts, passifs, textes |
 | `regles.js` | Toutes les règles de combat et l'IA, sans affichage |
 | `chateau.js`, `expedition.js`, `draft.js`, `tutoriel.js` | Les modes de jeu |
 | `profil.js` | Gemmes, tickets, invocations, niveaux, missions |
@@ -46,6 +46,7 @@ Site : https://ownubro.github.io/ascendance-web/ . GitHub Pages sert la branche 
 | `hud.js`, `combat.css` | Écran de combat |
 | `combat.js`, `scene.js`, `persos3d.js`, `themes.js`, `vitrine.js`, `film.js` | La 3D : combat, décor, persos, invocation |
 | `effets.js`, `effets_jeu.js`, `moteur_fx.js`, `son.js` | Effets et sons |
+| `joker_fx.js`, `quatre_fx.js` | Armes et effets de Joker, puis de Zahir, Ottilie, Achéron et Nyx : écrits à la main, modifiables |
 | `banc.js` | Essais dans la console : `await import('./banc.js')`, puis `banc.lancer(equipe, equipe)`, `banc.tout(noms)` |
 
 ## IA maître et reprise, ajoutées le 2027-01-01
@@ -96,8 +97,13 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 - Nereus : son passif réduit de 12 % par coup reçu au lieu de 7 %, toujours 60 % au maximum. Pendant Abri, il subit 30 % de dégâts en moins. Décidé le 2027-01-01.
 - Coup de grâce : les dégâts x4,5 demandent moins de 20 % des PV de la cible, au lieu de 25 %. Décidé le 2027-01-01.
 - Lien, de Brannok : recharge de 4 au lieu de 5. Décidé le 2027-01-01.
-- Suiren : Distorsion remplacée par Courant contraire, 35 PC, recharge 5, aucun dégât. Échange la jauge d'un ennemi avec celle de l'allié, hors Suiren, qui a la plus basse. Sans effet si l'ennemi a une jauge encore plus basse. Distorsion reste apprenable en Expédition : `reserve` dans `data.json`. Décidé le 2027-01-01.
+- Suiren : Distorsion remplacée par Courant contraire, 35 PC, recharge 5, aucun dégât. Échange la jauge d'un ennemi avec celle de l'allié, hors Suiren, qui a la plus basse. Sans effet si l'ennemi a une jauge encore plus basse. Distorsion appartient maintenant à Zahir. Décidé le 2027-01-01.
 - Castor : Hausse d'Attaque remplacée par Gémellité, 40 PC, recharge 4. Relance le dernier sort d'attaque spécial d'un allié avec l'Attaque et l'élément de Castor. Sorts non copiables : `INCOPIABLES` dans `regles.js`. Décidé le 2027-01-01.
 - Coraline : Coup de grâce remplacé par À l'abordage, puissance 7, 40 PC, recharge 5. Chaque allié en vie frappe ensuite la cible, puissance 7, avec son Attaque et son passif, sans toucher au sol. Décidé le 2027-01-01.
 - Taran : Rites des morts remplacé par Appel des ancêtres, puissance 10, 30 PC, recharge 2. Chaque allié mort frappe ensuite la cible, puissance 12, avec son Attaque et son passif. Décidé le 2027-01-01.
 - Yukino : Frappe miroir remplacée par Équilibre, 40 PC, recharge 5, aucun dégât. Elle et la cible passent à la moyenne de leurs pourcentages de PV. Ignore les boucliers, sans effet sur un boss. Décidé le 2027-01-01.
+- Quatre nouveaux SSR, absents du jeu PC, décidés le 2027-01-01. Les chiffres exacts sont dans `data.json`. Ils ne sortent pas dans les étages du Château, comme Joker, pour que les étages restent ceux du PC.
+  - Zahir, contrôle Feu. Monde à l'envers : le combat commence sous Distorsion, 10 tours, et les alliés qu'elle accélère font +20 % de dégâts. Distorsion, 40 PC, recharge 5, retourne aussi les jauges. Vol de temps, puissance 10, 25 PC, recharge 2 : sous Distorsion, prend 30 points de jauge et les donne à l'allié le plus près de jouer.
+  - Ottilie, soutien Foudre. Maîtresse des heures : elle joue tous les 10 tours de combat, compteur affiché en haut. Retour en arrière, 40 PC, recharge 5. Arrêt du temps, 35 PC, recharge 3 : la réaction du sort passe d'abord, puis la cible est figée et rien ne la touche.
+  - Achéron, soutien Eau. Péage : à chaque mort, +20 % de PV et d'Attaque. Dernière traversée, 50 PC : il meurt et ramène un allié à 30 % de ses PV. La barque, 25 PC, recharge 3 : cache un allié et le soigne de 12 %.
+  - Nyx, attaquante Feu et Glace. Éclipse : elle change d'élément à chaque tour. Crépuscule, puissance 7 deux fois, 35 PC, recharge 3. Couronne, puissance 12, 25 PC, recharge 2 : +50 % en Feu, soin de la moitié des dégâts en Glace.

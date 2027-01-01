@@ -12,7 +12,7 @@
 <div id="tourne" aria-label="Tourne ton téléphone"><svg viewBox="0 0 64 64" width="110"><rect x="21" y="8" width="22" height="42" rx="3" fill="none" stroke="#ece5d6" stroke-width="4"/><path d="M50 30a20 20 0 0 1-14 26M36 56l8-4M36 56l6 6" stroke="#ffcf1a" stroke-width="4" fill="none"/></svg></div>
 <script type="module">
 /* Le navigateur peut garder 10 minutes un ancien fichier et le melanger aux nouveaux : le jeu ne demarre plus. On verifie donc tout avant de lancer. */
-const F = 'bruit carnet cerveau chateau combat compte draft effets effets_jeu expedition film fond hub hud ia ia_maitre icones jeu joker_fx juge maitre matieres_fx moteur_fx outils_fx page_draft partitions persos3d profil regles reseau scene son souder themes tutoriel ui vitrine'.split(' ');
+const F = 'bruit carnet cerveau chateau combat compte draft effets effets_jeu expedition film fond hub hud ia ia_maitre icones jeu joker_fx juge maitre matieres_fx moteur_fx outils_fx page_draft partitions persos3d profil quatre_fx regles reseau scene son souder themes tutoriel ui vitrine'.split(' ');
 await Promise.all([...F.map(f => f + '.js'), 'data.json', 'draft_ia.json'].map(f => fetch(f, { cache: 'no-cache' }).then(r => r.arrayBuffer()).catch(() => {})));
 await import('./jeu.js');
 </script></body></html>

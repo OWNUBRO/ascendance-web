@@ -8,6 +8,7 @@ import { Partitions, AURAS, partitionPassif, partitionConsequence } from './part
 import { bruit } from './bruit.js';
 import { V, M, Q4, IDENTITE, plus, moins, fois, neg, copie, Al, Gauss, Pal, Arret, Lames, Coups, MatiereDe, EMat, EVol, EstFeu, EstRoche, EstGlace, MatRoche, SymboleEffet, deReper } from './outils_fx.js';
 import { partitionJoker } from './joker_fx.js';
+import { partitionQuatre } from './quatre_fx.js';
 
 const lin = h => [0, 2, 4].map(k => ((parseInt(h.slice(k, k + 2), 16) / 255 + .055) / 1.055) ** 2.4), TEINTES = { feu: ['4a1a2b', 'a81c1f', 'f2440f', 'ff991a', 'fff29e'], gris: ['66669e', '9ea1d6', 'd6def7', 'ffffff', 'ffffff'], eau: ['0a3394', '1775db', '6bd1fa', 'ffffff', 'ffffff'] };
 const PLANCHES = { feu_explo1: ['explosion1', 30, 0, 'feu'], feu_explo2: ['explosion2', 30, 0, 'feu'], feu_foyer: ['flamme', 24, 1, 'feu'], feu_meche: ['meche', 16, 0, 'feu'], nuage: ['fumee', 30, 0, 'gris'], gerbe: ['gerbe', 30, 0, 'eau'], rouleau: ['vague', 30, 0, 'eau'] };
@@ -258,10 +259,10 @@ export class MoteurFx {
   eteindre(E) { for (const f of this.feux) if (f.E === E && !f.force) f.E = null; }
   /* ---- ce que le jeu appelle */
   fx(X) { return X.fx ??= new ActeurFx(X, this); }
-  #neuf(X, cibles, E) { const e = new Effet(this); e.Acteur = this.fx(X); e.Cibles = cibles.map(c => this.fx(c)); e.Nom = X.cle.toLowerCase(); e.E = E ?? MatiereDe(e.Nom); this.L.push(e); return e; }
+  #neuf(X, cibles, E) { const e = new Effet(this); e.Acteur = this.fx(X); e.Cibles = cibles.map(c => this.fx(c)); e.Nom = X.cle.toLowerCase(); e.E = E ?? (X.cle === 'Nyx' ? EMat[X.el || X.infos.el] : MatiereDe(e.Nom)); /* Nyx change d'element a chaque tour */ this.L.push(e); return e; }
   /* un coup. cibles : la cible, puis les autres touches, puis le reste du camp. depart : secondes avant le clip. elan : metres parcourus avant de frapper. */
-  lancer(X, cibles, n, clip, depart = 0, elan = 0, maison = X.racine.position, mat = '', eff = '') {
-    const e = this.#neuf(X, cibles), p = ue(maison), soi = cibles[0] === X, v = soi ? e.Acteur.GetActorForwardVector() : moins(e.Ci(0), p); v.Z = 0; const dist = soi ? 245 : v.Size(); e.N = M.Clamp(n, 1, cibles.length); e.Av = v.GetSafeNormal(); e.Dr = M.CrossProduct(V(0, 0, 1), e.Av); e.O = plus(p, fois(e.Av, elan * 100)); e.O.Z = 0; e.Etire = Math.max(0, dist - elan * 100 - 245); e.F = -depart * 30; if (mat) e.E = EMat[mat]; if (X.cle === 'Joker') partitionJoker(e, clip); else if (DESSINS.has(eff)) e.EcrireSort(eff, MoteurFx.impact(X.cle, clip) * 30); else e.Ecrire(clip); e.Partition.sort((a, b) => a.F - b.F); return e;
+  lancer(X, cibles, n, clip, depart = 0, elan = 0, maison = X.racine.position, mat = '', eff = '', el = '') {
+    const e = this.#neuf(X, cibles), p = ue(maison), soi = cibles[0] === X, v = soi ? e.Acteur.GetActorForwardVector() : moins(e.Ci(0), p); v.Z = 0; const dist = soi ? 245 : v.Size(); e.N = M.Clamp(n, 1, cibles.length); e.Av = v.GetSafeNormal(); e.Dr = M.CrossProduct(V(0, 0, 1), e.Av); e.O = plus(p, fois(e.Av, elan * 100)); e.O.Z = 0; e.Etire = Math.max(0, dist - elan * 100 - 245); e.F = -depart * 30; if (mat) e.E = EMat[mat]; if (X.cle === 'Joker') partitionJoker(e, clip); else if (DESSINS.has(eff)) e.EcrireSort(eff, MoteurFx.impact(X.cle, clip) * 30); else if (!partitionQuatre(e, clip, eff, MoteurFx.impact(X.cle, clip) * 30, el)) e.Ecrire(clip); e.Partition.sort((a, b) => a.F - b.F); return e;
   }
   static impact(cle, clip) { return (Coups(cle.toLowerCase()).Find(clip)?.Impact ?? 12) / 30; }
   static contact(cle, clip) { return !!Coups(cle.toLowerCase()).Find(clip)?.bContact; }
@@ -274,6 +275,7 @@ export class MoteurFx {
   /* un geste pose dans le monde, sans perso */
   libre_(pos, co, f) { const e = new Effet(this), p = ue(pos); e.E = co; e.O = V(p.X, p.Y, 0); e.A(0, () => f(e)); this.L.push(e); return e; }
   poserAura(X) { const e = X.permanent = this.#neuf(X, [X]); e.bPermanent = true; e.O = ue(X.racine.position); e.aura(); return e; }
+  refaireAura(X) { const i = this.L.indexOf(X.permanent); if (i >= 0) { X.permanent.finir(); this.L.splice(i, 1); } this.poserAura(X); }
   vider() { for (const e of this.L) e.finir(); this.L = []; for (const f of this.feux) { f.force = 0; f.l.intensity = 0; } }
   avancer(dt) {
     const c = this.s.camera; c.updateMatrixWorld(); const m = c.matrixWorld.elements; this.Cam = V(m[12] * 100, m[14] * 100, m[13] * 100); this.CamD = V(m[0], m[2], m[1]); this.CamH = V(m[4], m[6], m[5]); this.ondes = []; const df = dt * 30; for (const X of new Set(this.L.filter(e => e.Acteur && (!e.bPermanent || EstFeu(e.E))).map(e => e.Acteur.X))) X.racine.updateMatrixWorld(true);
