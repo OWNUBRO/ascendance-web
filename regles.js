@@ -717,3 +717,16 @@ export function choisirIA(e, force = 400, ms = 250) {
   }
   return T.reduce((m, t) => t.n > m.n ? t : m).x;
 }
+
+// Affichage d'un coup sur une equipe liee : un seul chiffre par perso, le coup et sa reaction additionnes. Les evenements d'origine ne bougent pas.
+export function reunir(ev, etat) {
+  const part = e => e.t === 'degats' && !e.riposte && !e.echo && !e.pacte && !e.dette, ids = new Set(ev.filter(e => part(e) && e.lien !== undefined).map(e => e.id)); if (!ids.size) return ev;
+  let vus = {}, zone = false; const L = [];
+  for (const e of ev) {
+    if (['action', 'tour', 'traqueFrappe', 'explose'].includes(e.t)) { vus = {}; zone = e.t === 'action' && !!etat.persos[e.id].sorts[e.sort]?.aoe; }
+    if (!part(e) || !ids.has(e.id)) { if (e.pv !== undefined) delete vus[e.id]; L.push(e); continue; } // soigne ou releve entre deux : on repart d'un nouveau chiffre
+    const v = vus[e.id]; if (v) { Object.assign(v, { n: v.n + e.n, absorbe: v.absorbe + e.absorbe, pv: e.pv, bouclier: e.bouclier, mort: e.mort }); continue; }
+    L.push(vus[e.id] = { ...e }); if (zone) delete vus[e.id].lien;
+  }
+  return L;
+}

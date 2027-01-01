@@ -1,4 +1,5 @@
 // Montre un combat : place les persos, rejoue les evenements de regles.js avec camera, coups, effets et sons.
+import { reunir } from './regles.js';
 import * as T from 'three';
 import { Perso3D } from './persos3d.js';
 import { EffetsJeu, SUITE_REAC, PASSIF_PC } from './effets_jeu.js';
@@ -22,13 +23,6 @@ function timbre(nom, c) { // symbole en grand, cercle d'encre et trait clair
   im.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="160" height="160" fill="${c}" color="${c}" fill-rule="evenodd">${I[nom]}</svg>`); return t;
 }
 
-/* attaque de zone sur une equipe liee : chacun recoit une part de chaque coup, on n'affiche qu'un seul total par perso */
-export function reunir(ev, etat) {
-  const a = ev.find(e => e.t === 'action'), part = e => e.t === 'degats' && !e.reac && e.chaine === undefined && !e.riposte && !e.bombe && !e.echo && !e.pacte; if (!a || !etat.persos[a.id].sorts[a.sort]?.aoe || !ev.some(e => part(e) && e.lien !== undefined)) return ev;
-  const ids = new Set(ev.filter(e => part(e) && e.lien !== undefined).map(e => e.id)), vus = {}, R = [];
-  for (const e of ev) { if (!part(e) || !ids.has(e.id)) { R.push(e); continue; } const v = vus[e.id]; if (v) Object.assign(v, { n: v.n + e.n, absorbe: v.absorbe + e.absorbe, pv: e.pv, bouclier: e.bouclier, mort: e.mort }); else { vus[e.id] = { ...e }; delete vus[e.id].lien; R.push(vus[e.id]); } }
-  return R;
-}
 export class Combat3D {
   constructor(scene, donnees) { this.s = scene; this.D = donnees; this.g = new T.Group(); scene.scene.add(this.g); this.fx = new EffetsJeu(scene, scene.simple); this.vues = {}; this.P = []; this.cam = { pos: V(0, 3, 9), but: V(0, 1, 0), pv: V(0, 3, 9), bv: V(0, 1, 0), force: 5, fov: 38, fv: 38 }; this.anim = []; this.attentes = []; this.t = 0; this.moi = 0; this.allure = 1; /* vitesse choisie par le joueur */ }
   attendre(s) { return new Promise(r => this.attentes.push({ t: this.t + s, r })); } // en temps du jeu, donc suit les ralentis
