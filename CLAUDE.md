@@ -95,3 +95,4 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 - Duel, de Scarlet : pendant le duel, ni elle ni l'adversaire ne peuvent lancer d'attaque de zone, et le sort pose une flamme, soit un coup de plus compté pour son passif. Décidé le 2027-01-01.
 - Nereus : son passif réduit de 12 % par coup reçu au lieu de 7 %, toujours 60 % au maximum. Pendant Abri, il subit 30 % de dégâts en moins. Décidé le 2027-01-01.
 - Coup de grâce : les dégâts x4,5 demandent moins de 20 % des PV de la cible, au lieu de 25 %. Décidé le 2027-01-01.
+- Lien, de Brannok : recharge de 4 au lieu de 5. Décidé le 2027-01-01.
