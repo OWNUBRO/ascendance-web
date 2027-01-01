@@ -85,3 +85,4 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 ## À reporter sur PC
 
 - Provocation de Garran, Nereus et Brannok : elle tient jusqu'au prochain tour du provocateur, même si un ennemi joue plusieurs fois avant. Avant, chaque ennemi n'était forcé que pendant un seul de ses tours. Décidé le 2027-01-01.
+- PV de base des 49 persos resserrés de moitié autour de 7 757 : nouveau = 7 757 + (ancien - 7 757) / 2, arrondi à 10. Garran 10 210, Joker 8 750, Zephyrine 6 050. Les valeurs exactes sont dans `data.json`. Décidé le 2027-01-01.
