@@ -1,6 +1,6 @@
 // Le carnet : un resume en texte des derniers combats, garde dans le navigateur (cle « combats »), pour discuter de l'equilibrage. Rien ne part sur le serveur.
 import { nomSort } from './expedition.js';
-const MAX = 30, MOTS = { abrite: 'dégâts pris par', clone: 'clone de', zap: 'TREMPÉ sur', soinBloque: 'soin ou bouclier bloqué sur', aubeSauve: 'DERNIÈRE AUBE sur', traqueFrappe: 'TRAQUE de' };
+const MAX = 30, MOTS = { abrite: 'dégâts pris par', clone: 'clone de', zap: 'TREMPÉ sur', soinBloque: 'soin ou bouclier bloqué sur', aubeSauve: 'DERNIÈRE AUBE sur', traqueFrappe: 'TRAQUE de', renfort: 'frappe de', courant: 'COURANT CONTRAIRE pour', balance: 'ÉQUILIBRE de' };
 export const lireCarnet = stock => { try { const L = JSON.parse(stock.getItem('combats')); return Array.isArray(L) ? L : []; } catch { return []; } };
 export function creerCarnet(D, moi) {
   const B = [], lignes = [], reac = {}, de = i => B[i] ||= { deg: 0, subi: 0, soin: 0, tours: 0, passif: 0, ko: 0 }; let tour = 0;

@@ -96,3 +96,8 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 - Nereus : son passif réduit de 12 % par coup reçu au lieu de 7 %, toujours 60 % au maximum. Pendant Abri, il subit 30 % de dégâts en moins. Décidé le 2027-01-01.
 - Coup de grâce : les dégâts x4,5 demandent moins de 20 % des PV de la cible, au lieu de 25 %. Décidé le 2027-01-01.
 - Lien, de Brannok : recharge de 4 au lieu de 5. Décidé le 2027-01-01.
+- Suiren : Distorsion remplacée par Courant contraire, 35 PC, recharge 5, aucun dégât. Échange la jauge d'un ennemi avec celle de l'allié, hors Suiren, qui a la plus basse. Sans effet si l'ennemi a une jauge encore plus basse. Distorsion reste apprenable en Expédition : `reserve` dans `data.json`. Décidé le 2027-01-01.
+- Castor : Hausse d'Attaque remplacée par Gémellité, 40 PC, recharge 4. Relance le dernier sort d'attaque spécial d'un allié avec l'Attaque et l'élément de Castor. Sorts non copiables : `INCOPIABLES` dans `regles.js`. Décidé le 2027-01-01.
+- Coraline : Coup de grâce remplacé par À l'abordage, puissance 7, 40 PC, recharge 5. Chaque allié en vie frappe ensuite la cible, puissance 7, avec son Attaque et son passif, sans toucher au sol. Décidé le 2027-01-01.
+- Taran : Rites des morts remplacé par Appel des ancêtres, puissance 10, 30 PC, recharge 2. Chaque allié mort frappe ensuite la cible, puissance 12, avec son Attaque et son passif. Décidé le 2027-01-01.
+- Yukino : Frappe miroir remplacée par Équilibre, 40 PC, recharge 5, aucun dégât. Elle et la cible passent à la moyenne de leurs pourcentages de PV. Ignore les boucliers, sans effet sur un boss. Décidé le 2027-01-01.
