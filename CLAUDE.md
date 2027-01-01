@@ -90,3 +90,4 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 - Les 49 persos sont jouables et sortent dans les bannières. Doublons des 24 nouveaux : +10 % du bonus par doublon, les malus ne bougent pas, et le plafond de Brannok reste à 6 %. Les doublons n'ont pas encore d'effet sur Azar, Suiren, Castor, Edvard, Vesta, Anselme et Brannok : la personne doit choisir. Décidé le 2027-01-01.
 - Sylas, puissance de ses attaques : Élémentaire 10 devient 15, Zone 5 devient 7, Morsure 10 devient 18. Son Attaque et son passif ne changent pas. La Morsure apprise par un autre perso en Expédition reste à 10. Décidé le 2027-01-01.
 - Surcharge, de Zephyrine, Aurelle, Cyrus et Marlo : +1,25 % de dégâts par PC dépensé au-delà du coût, au lieu de +1 %. Décidé le 2027-01-01.
+- Lien, de Brannok : il tient jusqu'au prochain tour du lanceur, ou sa mort, comme la provocation. Avant, il ne durait que pendant le tour du perso suivant. Décidé le 2027-01-01.

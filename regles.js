@@ -366,7 +366,7 @@ export function jouer(e, x) {
     else if (s.eff === 'distorsion') { distordre(e, false); e.dist = { tours: dureeBien(e, a, s.duree), d: {} }; distordre(e, true); ev.push({ t: 'distorsion', id: a.id }); }
     else if (s.eff === 'reinit') for (const p of vivants(e, a.camp)) { const n = p === a ? a.cd[s.id] : 0; p.cd = n ? { [s.id]: n } : {}; ev.push({ t: 'reinit', id: p.id }); }
     else if (s.eff === 'reserve') { c.reserve = true; ev.push({ t: 'reserve', id: c.id }); }
-    else if (s.eff === 'lien') { e.liens.push({ ids: vivants(e, a.camp).map(p => p.id), tours: dureeBien(e, a, s.duree) }); ev.push({ t: 'lien', id: a.id, ids: e.liens.at(-1).ids }); }
+    else if (s.eff === 'lien') { e.liens.push({ ids: vivants(e, a.camp).map(p => p.id), par: a.id }); ev.push({ t: 'lien', id: a.id, ids: e.liens.at(-1).ids }); }
     else if (s.eff === 'pacte') { const n = R(c.atk * s.pui / 100); c.atk += n; c.pacte = { tours: dureeBien(e, a, Math.max(1, s.duree)), atk: n + (c.pacte?.atk || 0), deg: 0, v: s.retour }; ev.push({ t: 'pacte', id: c.id }); }
     else if (s.eff === 'verrou') { a.buffs.push({ t: 'verrou', tours: dureeBien(e, a, s.duree) }); ev.push({ t: 'verrou', id: a.id }); }
     else if (s.eff === 'absorption') { c.absorbe = true; ev.push({ t: 'absorption', id: c.id }); }
@@ -420,6 +420,7 @@ export function suivant(e) {
     ev.push({ t: 'tour', id: p.id, tour: e.tour });
     if (e.tour === PROLONGATION.debut + 1) ev.push({ t: 'prolongation' });
     for (const q of e.persos) if (q.provoque?.tient && (q.provoque.par === p.id || !vivant(e.persos[q.provoque.par]))) q.provoque = null; // le provocateur rejoue, ou il est mort
+    e.liens = e.liens.filter(l => l.par !== p.id && vivant(e.persos[l.par])); // pareil pour celui qui a pose le lien
     if (p.provoque && !p.provoque.tient) p.provoque.tours--; // il reste provoque pendant tout ce tour, voir finir
     if (p.bouclierTours && --p.bouclierTours <= 0) { if (p.bouclier > 0) ev.push({ t: 'bouclierFin', id: p.id }); p.bouclier = 0; p.immunise = false; }
     let boum = 0; p.buffs = p.buffs.filter(b => { if (b.t === 'action') { p.rejoue = Math.min(4, p.rejoue + 1); ev.push({ t: 'achat', id: p.id, quoi: 'rejoue' }); } if (--b.tours > 0) return true; retirer(p, b); if (b.t === 'bombe') boum += b.deg; return false; });
@@ -438,7 +439,7 @@ export function suivant(e) {
     masque(e, p, ev);
     global(e, ev); if (!vivant(p)) { p.init = 0; e.actif = -1; if (verifierFin(e, ev)) break; continue; }
     if (p.combo) { p.atk -= p.combo.atk; p.vit -= p.combo.vit; p.combo = null; }
-    distordre(e, false, true); e.liens = e.liens.map(l => ({ ...l, tours: l.tours - 1 })).filter(l => l.tours > 0); meneur(e, ev); meute(e, ev);
+    distordre(e, false, true); meneur(e, ev); meute(e, ev);
     p.garde = p.posture = false; p.abri = -1; p.clone = 0; p.traque = null; for (const q of e.persos) if (q.aube?.par === p.id) q.aube = null;
     for (const k in p.cd) if (--p.cd[k] <= 0) delete p.cd[k];
     if (e.regen && p.camp === 1) soigner(p, R(p.pvMax * e.regen / 100), ev);
@@ -674,7 +675,7 @@ export function notes(e, L) { // ce que vaut chaque action a premiere vue
       else if (s.eff === 'abri') v = .15 + .5 * (1 - r) + (p.pv / p.pvMax < .35 ? -.4 : 0); else if (s.eff === 'aube') v = c.aube ? 0 : .7 * (1.05 - r);
       else if (NOMSTAT[s.eff]) v = c.buffs.some(b => b.stat === NOMSTAT[s.eff] && b.n > 0) ? 0 : .15 + .35 * c.atk / 1100;
       else if (s.eff === 'celerite') v = c.init > 70 ? 0 : (1 - Math.max(0, c.init) / 100) * frappe(c) * .8; else if (s.eff === 'verrou') v = solVerrouille(e) ? 0 : .12 * e.persos.reduce((n, q) => n + (q.pv > 0 && reaction(e.sol, q.el) ? 1 : 0), 0);
-      else if (s.eff === 'posture') v = .4 + .3 * r; else if (s.eff === 'rempart') v = .11 * vivants(e, p.camp).filter(q => !q.buffs.some(b => b.t === 'rempart')).length; else if (s.eff === 'distorsion') v = e.dist ? 0 : .3; else if (s.eff === 'reserve') v = c.reserve ? 0 : .3 * frappe(c) + .1; else if (s.eff === 'lien') v = e.liens.length ? 0 : .25;
+      else if (s.eff === 'posture') v = .4 + .3 * r; else if (s.eff === 'rempart') v = .11 * vivants(e, p.camp).filter(q => !q.buffs.some(b => b.t === 'rempart')).length; else if (s.eff === 'distorsion') v = e.dist ? 0 : .3; else if (s.eff === 'reserve') v = c.reserve ? 0 : .3 * frappe(c) + .1; else if (s.eff === 'lien') v = e.liens.some(l => e.persos[l.par].camp === p.camp) ? 0 : .25;
       else if (s.eff === 'reinit') v = .12 * vivants(e, p.camp).filter(q => Object.keys(q.cd).length).length; else if (s.eff === 'pacte') v = c.pacte ? 0 : .2 + .4 * c.atk / 1100; else v = vivants(e, p.camp).reduce((n, q) => n + (q.double ? 0 : .22), 0);
     }
     else {
