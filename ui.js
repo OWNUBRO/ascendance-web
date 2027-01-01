@@ -8,6 +8,10 @@ export const portrait = c => `portraits/${c.toLowerCase()}.webp`;
 const bout = (a, v) => a ? ` data-a="${a}"${v !== undefined ? ` data-v="${esc(v)}"` : ''}` : '';
 // lame : le bouton penche. o = { v, sous, cls, off, h, t (taille du texte en rem), aide }
 export const lame = (a, texte, o = {}) => `<button class="lame ${o.cls || ''}"${bout(a, o.v)}${o.off ? ' aria-disabled="true"' : ''}${o.aide ? ` title="${esc(o.aide)}"` : ''}${o.nom ? ` aria-label="${esc(o.nom)}"` : ''} style="${o.h ? `--h:${o.h};` : ''}${o.t ? `--t:${o.t}` : ''}"><b>${texte}</b>${o.sous ? `<small>${o.sous}</small>` : ''}</button>`;
+/* IA maitre : cachee pour l'instant. Elle s'ouvre une fois par navigateur avec le lien #maitre=CODE ; seule l'empreinte du code est ici. */
+const cleIA = location.hash.match(/^#maitre=(\w+)$/)?.[1] || localStorage.maitre || ''; if (location.hash.startsWith('#maitre=')) history.replaceState(history.state, '', location.pathname + location.search);
+const bonneCle = !!cleIA && [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cleIA)))].map(x => x.toString(16).padStart(2, '0')).join('') === '1d2765174bb8f9476a938369c7cd45ae200809f84682c54fde87fe26f2c3f328'; if (bonneCle) localStorage.maitre = cleIA;
+export const PRIVE = bonneCle || ['localhost', '127.0.0.1'].includes(location.hostname), maitre = P => PRIVE && !!P.p.maitre;
 export const puce = (a, texte, o = {}) => `<button class="puce ${o.cls || ''}"${bout(a, o.v)}${o.on ? ' aria-pressed="true"' : ''}${o.c ? ` style="color:${o.c}"` : ''}>${texte}</button>`;
 // tuile : portrait a droite, texte a gauche. haute : grand portrait plein cadre
 export const tuile = (a, o) => `<${a ? 'button' : 'div'} class="tuile ${o.cls || ''}"${bout(a, o.v)} style="--im:url(${portrait(o.img)});${o.pos ? `--pos:${o.pos};` : ''}"><i class="im"></i><span>${o.etiq ? `<em${o.ce ? ` style="color:${o.ce}"` : ''}>${o.etiq}</em>` : ''}<b>${o.titre}</b>${o.sous ? `<small>${o.sous}</small>` : ''}</span></${a ? 'button' : 'div'}>`;

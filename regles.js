@@ -648,9 +648,14 @@ export function apercu(e, x) {
 
 // ---------- IA : essaie chaque action, joue la suite au reflexe, garde la meilleure (hasard a part : ne touche pas etat.rng)
 function reflexe(e, h) { // coup rapide et raisonnable
-  const p = e.persos[e.actif], L = actions(e, p);
+  const L = actions(e, e.persos[e.actif]);
   if (h() < 0.15) return L[Math.floor(h() * L.length)];
-  let m = L[0], mv = -1e9;
+  const V = notes(e, L); let m = L[0], mv = -1e9;
+  L.forEach((x, i) => { const v = V[i] * (.9 + .2 * h()); if (v > mv) { mv = v; m = x; } });
+  return m;
+}
+export function notes(e, L) { // ce que vaut chaque action a premiere vue
+  const p = e.persos[e.actif], V = [];
   for (const x of L) {
     const s = x.s >= 0 ? p.sorts[x.s] : null, c = e.persos[x.c]; let v; e.reagit = !!(s && reactionDe(e, p, s));
     if (x.s === -2) v = p.pv < p.pvMax * .25 ? .25 : .02;
@@ -673,9 +678,9 @@ function reflexe(e, h) { // coup rapide et raisonnable
       if (s) { const n = reactionDe(e, p, s); if (n && s.eff !== 'charge') v += (n === 'EXPLOSION' ? .2 : n === 'ÉLECTROCUTION' ? .08 * vivants(e, c.camp).length : .14) * (s.eff === 'detonation' ? 1.5 : 1); if (s.eff === 'provocation') v += .15; if (s.eff === 'raffle') v += .15; if (s.eff === 'morsure') v += .4 * (1 - p.pv / p.pvMax); if (s.eff === 'trempe') v += trempe(c) ? 0 : .15 * vivants(e, p.camp).filter(q => q.el === 'Foudre').length; if (s.eff === 'malediction') v += maudit(c) ? 0 : .12 + .15 * (1 - c.pv / c.pvMax); if (s.eff === 'charme') v += c.charme || vivants(e, c.camp).length < 2 ? 0 : .5 * c.atk / 600; if (s.eff === 'duel') v += c.provoque?.duel ? 0 : .12 + .1 * p.pv / p.pvMax; if (s.eff === 'marque') v += c.buffs.some(b => b.t === 'marque') ? 0 : .25; if (s.eff === 'silence') v += muet(c) ? 0 : .3 * c.atk / 600; if (s.eff === 'bombe') v = vivants(e, c.camp).reduce((n, t) => n + (t.buffs.some(b => b.t === 'bombe') ? 0 : Math.min(.35, s.deg / t.pvMax)), 0); if (s.eff === 'contagion') v += nbMalus(c) * .12; if (NOMSTAT[s.eff]) v += c.buffs.some(b => b.mal && b.stat === NOMSTAT[s.eff]) ? 0 : .3 * c.atk / 600; }
       if (c.posture) v *= .55; if (c.absorbe) v *= x.s === -1 ? .8 : .2;
     }
-    v *= .9 + .2 * h(); if (v > mv) { mv = v; m = x; }
+    V.push(v);
   }
-  e.reagit = false; return m;
+  e.reagit = false; return V;
 }
 function valeur(e, c) {
   if (e.fin >= 0) return e.fin === c ? 1 : e.fin === 2 ? .5 : 0;

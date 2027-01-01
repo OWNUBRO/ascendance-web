@@ -39,6 +39,7 @@ Site : https://ownubro.github.io/ascendance-web/ . GitHub Pages sert la branche 
 | `chateau.js`, `expedition.js`, `draft.js`, `tutoriel.js` | Les modes de jeu |
 | `profil.js` | Gemmes, tickets, invocations, niveaux, missions |
 | `compte.js` | Comptes, sauvegarde en ligne, classement |
+| `maitre.js`, `juge.js`, `juge.json`, `cerveau.js`, `ia_maitre.js` | L'IA maître : recherche, réseau appris, ouvriers |
 | `reseau.js` | PvP par code |
 | `jeu.js` | Relie tout, démarre le jeu |
 | `hub.js`, `page_draft.js`, `ui.js`, `style.css` | Menus |
@@ -46,6 +47,13 @@ Site : https://ownubro.github.io/ascendance-web/ . GitHub Pages sert la branche 
 | `combat.js`, `scene.js`, `persos3d.js`, `themes.js`, `vitrine.js`, `film.js` | La 3D : combat, décor, persos, invocation |
 | `effets.js`, `effets_jeu.js`, `moteur_fx.js`, `son.js` | Effets et sons |
 | `banc.js` | Essais dans la console : `await import('./banc.js')`, puis `banc.lancer(equipe, equipe)`, `banc.tout(noms)` |
+
+## IA maître et reprise, ajoutées le 2027-01-01
+
+- Le niveau MAÎTRE est **caché aux autres joueurs, c'est la volonté de la personne**. Il ne s'ouvre que par un lien avec un code, gardé sur son PC : `ui.js` ne contient que son empreinte. Ne jamais écrire le code dans le dépôt, ne pas ouvrir le niveau à tous sans qu'elle le demande.
+- `juge.json` est appris sur le PC : il ne peut pas être refait ici. Après un changement d'équilibrage, l'IA reste jouable mais doit être réentraînée sur le PC : le dire à la personne.
+- Recharger la page reprend le menu, le combat, la draft ou l'écran de fin. Le combat est rejoué depuis sa graine et ses coups : `garderPlace`, `reprendrePlace` et `refaire` dans `jeu.js`. Tout le hasard d'un combat doit donc passer par `E.rng`. Les récompenses ne se donnent qu'une fois, grâce à `M.paye`.
+- Un nouveau fichier `.js` doit être ajouté à la liste de `index.html`, sinon `fichiers.test.mjs` échoue.
 
 ## Règles du sol, décidées le 2026-12-30
 

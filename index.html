@@ -10,4 +10,9 @@
 <main id="film"></main><main id="versus"></main><main id="fin"></main><div id="coupure" hidden role="status">Connexion perdue <span></span></div>
 <div id="charge"><b>ASCENDANCE</b><div><i></i></div><small></small></div><div id="volet" aria-hidden="true"><i></i><u></u></div><div id="notifs"></div><dialog id="fiche"></dialog>
 <div id="tourne" aria-label="Tourne ton téléphone"><svg viewBox="0 0 64 64" width="110"><rect x="21" y="8" width="22" height="42" rx="3" fill="none" stroke="#ece5d6" stroke-width="4"/><path d="M50 30a20 20 0 0 1-14 26M36 56l8-4M36 56l6 6" stroke="#ffcf1a" stroke-width="4" fill="none"/></svg></div>
-<script type="module" src="jeu.js"></script></body></html>
+<script type="module">
+/* Le navigateur peut garder 10 minutes un ancien fichier et le melanger aux nouveaux : le jeu ne demarre plus. On verifie donc tout avant de lancer. */
+const F = 'bruit carnet cerveau chateau combat compte draft effets effets_jeu expedition film fond hub hud ia ia_maitre icones jeu joker_fx juge maitre matieres_fx moteur_fx outils_fx page_draft partitions persos3d profil regles reseau scene son souder themes tutoriel ui vitrine'.split(' ');
+await Promise.all([...F.map(f => f + '.js'), 'data.json', 'draft_ia.json'].map(f => fetch(f, { cache: 'no-cache' }).then(r => r.arrayBuffer()).catch(() => {})));
+await import('./jeu.js');
+</script></body></html>

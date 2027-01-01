@@ -1,7 +1,7 @@
 // La draft du PC (DraftManager.cpp) : bannir, proteger, puis composer chacun son tour. Aucun affichage ici.
-// L'IA essaie chaque choix, joue la suite de la draft au mieux des deux cotes, et garde le meilleur (modele de draft_ia.json, appris sur des milliers de combats du PC).
+// L'IA essaie chaque choix, joue la suite de la draft au mieux des deux cotes, et garde le meilleur (modele de draft_ia.json, refait avec l'IA maitre le 2027-01-01).
 export const MIN = 8;
-export function creerDraft(D, IA, moi, elle, noms = ['JOUEUR 1', 'IA'], alea = Math.random) {
+export function creerDraft(D, IA, moi, elle, noms = ['JOUEUR 1', 'IA'], alea = Math.random, avis = null) { // avis(A, B) : IA maitre, ce que vaut l'equipe A contre l'equipe B
   const T = D.ordre.filter(n => D.persos[n].jouable), C = [moi, elle], n = Math.min(moi.length, elle.length), nb = Math.min(3, Math.max(1, n - 6)), seq = [], X = { seq, i: 0, bans: [[], []], prot: [[], []], eq: [[], []], noms, nbBans: nb, nbProt: nb - 1 }; // bans[c] : les bans SUBIS par le cote c
   for (let k = 0; k < nb; k++) { seq.push(['ban', 0], ['ban', 1]); if (k < nb - 1) seq.push(['prot', 0], ['prot', 1]); } for (let k = 0; k < 4; k++) seq.push(['pick', 0], ['pick', 1]);
   const val = {}; { const s = n => { const p = D.persos[n]; return p.pv * .3 + p.pc * .2 + p.atk * 1.6 + p.def * 1.3 + p.vit * 1.1 + 35; }, L = T.map(s), m = L.reduce((a, b) => a + b, 0) / L.length, e = Math.max(1, Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length)); for (const x of T) val[x] = IA.I[x] ?? .3 * (s(x) - m) / e; }
@@ -15,6 +15,6 @@ export function creerDraft(D, IA, moi, elle, noms = ['JOUEUR 1', 'IA'], alea = M
     raison(x) { if (X.fini()) return ''; const [q, c] = seq[X.i]; if (!C[q === 'ban' ? 1 - c : c].includes(x)) return q === 'ban' ? 'PAS CHEZ L\'ADVERSAIRE' : 'NON POSSÉDÉ'; const v = q === 'ban' ? 1 - c : c; if (X.bans[v].includes(x)) return q === 'ban' ? 'DÉJÀ BANNI' : 'BANNI'; if (q !== 'pick' && X.prot[v].includes(x)) return q === 'ban' ? 'PROTÉGÉ' : 'DÉJÀ PROTÉGÉ'; return q === 'pick' && X.eq[c].includes(x) ? 'DÉJÀ PRIS' : ''; },
     phrase() { if (X.fini()) return 'Draft terminée'; const [q, c] = seq[X.i], j = noms[c]; return q === 'ban' ? `${j}  -  BANNISSEZ un personnage à l'adversaire` : q === 'prot' ? `${j}  -  PROTÉGEZ un de vos personnages (anti-ban)` : `${j}  -  COMPOSEZ votre équipe  (${X.eq[c].length + 1}/4)`; },
     choisir(x) { if (X.fini() || X.raison(x)) return false; poser(X, seq[X.i], x); X.i++; return true; },
-    ia() { const E = seq[X.i], c = E[1], N = legaux(X, E).map(x => { const S = copie(X); poser(S, E, x); suite(S, X.i + 1); return [force(S.eq[c], S.eq[1 - c]), x]; }).sort((a, b) => b[0] - a[0]); let k = 1; while (k < N.length && N[0][0] - N[k][0] < .05) k++; return N[Math.floor(alea() * k)][1]; },
+    ia() { const E = seq[X.i], c = E[1], N = legaux(X, E).map(x => { const S = copie(X); poser(S, E, x); suite(S, X.i + 1); return [(avis || force)(S.eq[c], S.eq[1 - c]), x]; }).sort((a, b) => b[0] - a[0]); let k = 1; while (k < N.length && N[0][0] - N[k][0] < .05) k++; return N[Math.floor(alea() * k)][1]; },
   });
 }
