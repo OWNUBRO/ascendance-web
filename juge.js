@@ -48,7 +48,7 @@ export function creerJuge(R, vite = true) {
     let s = 0; for (let j = 0; j < C.n; j++) if (h3[j] > 0) s += h3[j] * V.w[j]; return s; };
   const juge = e => {
     if (e.fin >= 0) return e.fin === 0 ? 1 : e.fin === 1 ? 0 : .5; T[0].fill(0); T[1].fill(0);
-    for (const p of e.persos) { if (p.pv <= 0) continue; const t = traits(e, p), N = t.length; let k = 0; h1.fill(0);
+    for (const p of e.persos) { if (p.pv <= 0) { (H[p.id] ||= new Float32Array(A.n)).fill(0); continue; } const t = traits(e, p), N = t.length; let k = 0; h1.fill(0);
       for (let i = 0; i < N; i++) if (t[i]) { L[k] = i; X[k++] = t[i]; }
       const r = rang[p.cle]; if (r !== undefined) { L[k] = N + r; X[k++] = 1; } ajouter(h1, A.n, A.w, L, X, k);
       const S = H[p.id] ||= new Float32Array(A.n); k = 0; for (let i = 0; i < A.n; i++) if ((S[i] = Math.max(0, h1[i])) > 0) { L[k] = i; X[k++] = h1[i]; } ajouter(T[p.camp], B.n, B.w, L, X, k); }

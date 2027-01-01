@@ -17,4 +17,6 @@ for (let k = 0; k < 30; k++) { // vu de l'autre camp, la chance de gagner est l'
   console.log(`maitre contre IA normale : ${w} / ${n}`); assert.ok(w > n / 2); }
 { // le calcul rapide, en WebAssembly, juge comme le calcul simple
   const lent = creerJuge(R, false); for (let k = 0; k < 40; k++) { const e = debut(equipes(), k); for (let i = 0; i < k && e.fin < 0; i++) { G.jouer(e, G.choisirIA(e, 0)); G.suivant(e); } assert.ok(Math.abs(juge(e) - lent(e)) < 1e-5); } }
+{ // Achéron peut viser un mort : un cerveau tout neuf, apres un rechargement, ne l'a jamais vu en vie
+  const e = debut([['Acheron', 'Jade', 'Wolf', 'Momo'], ['Garran', 'Neva', 'Lila', 'Drago']], 3); e.persos[2].pv = 0; e.actif = 0; assert.ok(G.actions(e, e.persos[0]).some(x => x.c === 2)); assert.ok(new Arbre(e, creerJuge(R)).penser(1e9, 64).bilan().length); }
 console.log('maitre ok');
