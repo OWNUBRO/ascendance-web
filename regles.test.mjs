@@ -128,3 +128,11 @@ for (let k = 0; k < 400; k++) {
 }
 tours.sort((a, b) => a - b); console.log('ok, 400 combats en', Math.round(performance.now() - t0), 'ms ; tours', tours[40], tours[200], tours[360], '; camp A', g0 / 4 + ' %', Object.fromEntries(N.map(n => [n, Math.round(100 * V[n] / J[n])])));
 { let w = 0; for (let k = 0; k < 24; k++) { const M = [...N].sort(() => alea() - .5), eq = [M.slice(0, 4), M.slice(4, 8)], e = G.creer(D, eq, k); G.suivant(e); const c = k >> 1 & 1; while (e.fin < 0) { G.jouer(e, e.persos[e.actif].camp === c ? G.choisirIA(e, 300, 60) : G.choisirIA(e, 0)); G.suivant(e); } w += e.fin === c; } console.log('IA forte contre reflexe :', w, '/ 24'); }
+// les 10 prochains tours annonces sont ceux qui arrivent, action en plus comprise
+for (let g = 1; g <= 12; g++) {
+  const e = G.creer(D, [['Joker', 'Lila', 'Momo'], ['Shinji', 'Garran', 'Hayate']], g); for (const p of e.persos) p.passif = { t: 'x' };
+  G.suivant(e); if (g % 2) e.persos[2].buffs.push({ t: 'action', tours: 3 }); if (g % 3 === 0) e.persos[e.actif].rejoue = 2;
+  const annonce = G.ordre(e, 11), vrai = [e.actif]; while (vrai.length < 11) { G.jouer(e, { s: -2, c: e.actif }); G.suivant(e); vrai.push(e.actif); }
+  assert.deepEqual(annonce, vrai, 'ordre des tours, graine ' + g);
+}
+console.log('10 prochains tours ok');

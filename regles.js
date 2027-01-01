@@ -637,14 +637,14 @@ function phase(p, ev) { // Zephyrine : fort au debut, faible ensuite
 
 // Ordre des prochains tours, sans rien changer.
 export function ordre(e, n = 8) {
-  const L = e.persos.filter(vivant).map(p => ({ id: p.id, camp: p.camp, i: p.id === e.actif ? 0 : p.init, v: Math.max(1, p.vit) })), O = e.actif >= 0 ? [e.actif] : []; let main = e.main;
+  const L = e.persos.filter(vivant).map(p => ({ id: p.id, camp: p.camp, i: p.id === e.actif ? 0 : p.init, v: Math.max(1, p.vit), plus: p.buffs.filter(b => b.t === 'action').map(b => b.tours) })), O = e.actif >= 0 ? Array(1 + e.persos[e.actif].rejoue).fill(e.actif) : []; let main = e.main;
   while (O.length < n && L.length) {
     const a = Math.min(...L.map(q => Math.max(0, SEUIL - q.i) / q.v)); let m = null;
     for (const q of L) { q.i += a * q.v; if (q.i >= 99.99 && (!m || devant(q, m, q.i, m.i, main))) m = q; }
     if (L.some(q => q.camp !== m.camp && Math.abs(q.i - m.i) < 1e-6)) main = 1 - m.camp;
-    O.push(m.id); m.i = 0;
+    for (let k = Math.min(4, m.plus.filter(t => t > 0).length); k >= 0; k--) O.push(m.id); m.plus = m.plus.map(t => t - 1); m.i = 0; // action en plus achetee par Joker : il joue deux fois de suite
   }
-  return O;
+  return O.slice(0, n);
 }
 
 // Ce que l'action va faire, pour l'apercu a l'ecran. Rend { degats: {id: n}, reaction, symboles: {id: nom} }
