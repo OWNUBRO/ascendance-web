@@ -86,3 +86,5 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 
 - Provocation de Garran, Nereus et Brannok : elle tient jusqu'au prochain tour du provocateur, même si un ennemi joue plusieurs fois avant. Avant, chaque ennemi n'était forcé que pendant un seul de ses tours. Décidé le 2027-01-01.
 - PV de base des 49 persos resserrés de moitié autour de 7 757 : nouveau = 7 757 + (ancien - 7 757) / 2, arrondi à 10. Garran 10 210, Joker 8 750, Zephyrine 6 050. Les valeurs exactes sont dans `data.json`. Décidé le 2027-01-01.
+- Aurelle, Grâce Intacte : +50 % à PV pleins au lieu de +100 %, et le bonus est actif avant le premier tour du combat. Décidé le 2027-01-01.
+- Les 49 persos sont jouables et sortent dans les bannières. Doublons des 24 nouveaux : +10 % du bonus par doublon, les malus ne bougent pas, et le plafond de Brannok reste à 6 %. Les doublons n'ont pas encore d'effet sur Azar, Suiren, Castor, Edvard, Vesta, Anselme et Brannok : la personne doit choisir. Décidé le 2027-01-01.

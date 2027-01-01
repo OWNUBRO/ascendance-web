@@ -18,6 +18,12 @@ export const tuile = (a, o) => `<${a ? 'button' : 'div'} class="tuile ${o.cls ||
 export const barre = (k, c = '#ffcf1a') => `<i class="barre"><i style="width:${Math.max(0, Math.min(1, k)) * 100}%;background:${c}"></i></i>`;
 export const seg = (n, max) => `<i class="seg">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</i>`;
 export const carte = (D, n, o = {}) => { const d = D.persos[n], r = ROLES[d.role]; return `<${o.a ? 'button' : 'div'} class="carte ${o.cls || ''}"${bout(o.a, n)} data-perso="${n}" style="--ce:${COULE[o.el || d.el]};background-image:url(${portrait(n)})" aria-label="${esc(d.nom)}"${o.on ? ' aria-pressed="true"' : ''}><u><s style="background:${COULRA[d.rarete]}">${d.rarete}</s><s style="color:${r[2]}">${r[0]}</s></u>${o.bande ? `<q style="background:${o.cb || '#000c'}">${o.bande}</q>` : ''}<span>${o.coin ? `<em${o.cc ? ` style="color:${o.cc}"` : ''}>${o.coin}</em>` : ''}<b>${esc(d.nom)}</b></span></${o.a ? 'button' : 'div'}>`; };
+/* filtres du choix d'equipe : F = { el, role, tri }, vide = rien. Retoucher un filtre l'enleve */
+const TRIS = { atk: 'ATTAQUE', def: 'DÉFENSE', vit: 'VITESSE' };
+export const filtrer = (D, L, F) => { const R = L.filter(n => (!F.el || D.persos[n].el === F.el) && (!F.role || D.persos[n].role === F.role)); return F.tri ? R.sort((a, b) => D.persos[b][F.tri] - D.persos[a][F.tri]) : R; };
+export const changerFiltre = (F, v) => { const [k, x] = v.split(':'); if (k === 'tout') F.el = F.role = F.tri = ''; else F[k] = F[k] === x ? '' : x; };
+export const valeurTri = (D, n, F) => F.tri ? `${TRIS[F.tri]} ${nb(D.persos[n][F.tri])}` : '';
+export const filtres = (a, F) => { const p = (k, x, t, c) => puce(a, t, { v: `${k}:${x}`, on: F[k] === x, c }); return `<div class="filtres"><span>${puce(a, 'TOUS', { v: 'tout:', on: !F.el && !F.role && !F.tri })}${['Eau', 'Feu', 'Foudre', 'Glace'].map(e => p('el', e, e.toUpperCase(), COULE[e])).join('')}</span><span>${Object.entries(ROLES).map(([k, r]) => p('role', k, r[1].toUpperCase(), r[2])).join('')}</span><span><small>TRI</small>${Object.entries(TRIS).map(([k, t]) => p('tri', k, t)).join('')}</span></div>`; };
 export const deRole = d => `${ROLES[d.role][1].toUpperCase()}  ·  ${(d.el || 'sans élément').toUpperCase()}`;
 // titre en lettres decoupees : la premiere sur un bloc jaune, une ou deux autres sur du papier
 export function decoupe(texte) {

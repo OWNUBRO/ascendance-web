@@ -30,14 +30,15 @@ const oter = (p, champ, n) => { p[champ] = { ...p[champ] }; delete p[champ][n]; 
 
 const CHOC = d => Math.round(200 + 4 * d) / 100, dupBoost = (e, p, reac) => e.persos.find(q => q.camp === p.camp && q.pv > 0 && q.passif.t === 'boost' && q.passif.reac === reac)?.passif.dup || 0; // Ember et Solenne : leurs doublons renforcent le Choc thermique et la Vapeur
 // Doublons : +10 % par doublon sur les bonus du passif. Les seuils, durees, plafonds et malus ne bougent pas (BoosterPassifs).
-// le texte suit les doublons. Seuils, malus et plafonds ne bougent pas. shortcut: ne connait que les passifs des persos jouables, a completer (bobine, instable, grace, abois) si un autre le devient
+// le texte suit les doublons. Seuils, malus et plafonds ne bougent pas. AUTRES : chiffres ecrits dans le texte mais calcules a partir de v
+const AUTRES = { bobine: [12], grace: [50, 18, 6], abois: [80, 200], instable: [30] }, sansBonus = q => q.v / (1 + .1 * (q.dup || 0)); // sansBonus : la valeur sans doublon, pour les malus
 function texteBooste(q, o, k) {
-  const suit = [q.v, q.equipe, q.reduc], ecrit = x => String(Math.round(x * 10) / 10).replace('.', ','); let inflige = q.t === 'vaBanque';
-  const t = q.desc.replace(/\d+(?= %)/g, m => { if (inflige) { inflige = false; return ecrit((o.inflige - 1) * 100); } return suit.includes(+m) ? ecrit(q.t === 'regeneration' ? o.v : m * k) : m; });
+  const suit = [q.v, q.equipe, q.reduc, ...(AUTRES[q.t] || [])], ecrit = x => String(Math.round(x * 10) / 10).replace('.', ','); let inflige = q.t === 'vaBanque';
+  const t = q.desc.replace(/\d+(?= %)/g, (m, i) => { if (/(perd|subit \+) ?$/.test(q.desc.slice(0, i))) return m; if (inflige) { inflige = false; return ecrit((o.inflige - 1) * 100); } return suit.includes(+m) ? ecrit(q.t === 'regeneration' ? o.v : m * k) : m; });
   const mots = { premierSang: ['2 fois', ecrit(1 + o.v / 100) + ' fois'], decisif: ['de la cible :', `de la cible et inflige +${5 * o.dup} % de dégâts :`], leger: ['deux fois moins d\'effet', `${ecrit(o.v)} % d'effet en moins`], VAPEUR: ['de moitié', `de ${50 + 2 * o.dup} %`], 'CHOC THERMIQUE': ['double les', `multiplie par ${String(CHOC(o.dup)).replace('.', ',')} les`], '': [GAIN + ' $', GAIN * k + ' $'] }[q.reac || q.t];
   return mots ? t.replace(...mots) : t;
 }
-export const booster = (q, d) => { if (!d) return q; const k = 1 + .1 * d, o = { ...q, dup: d }; if (q.t === 'leger') o.v = 50; for (const x of ['v', 'equipe', 'reduc']) if (typeof o[x] === 'number') o[x] = q.t === 'regeneration' ? R(o[x] * k) : o[x] * k; if (o.inflige > 1) o.inflige = 1 + (o.inflige - 1) * k; if (o.subi < 1) o.subi = Math.max(.05, 1 - (1 - o.subi) * k); if (q.desc) o.desc = texteBooste(q, o, k); return o; };
+export const booster = (q, d) => { if (!d) return q; if (q.t === 'endurance') return { ...q, dup: d }; /* un plafond plus haut rendrait Brannok plus fragile */ const k = 1 + .1 * d, o = { ...q, dup: d }; if (q.t === 'leger') o.v = 50; for (const x of ['v', 'equipe', 'reduc']) if (typeof o[x] === 'number') o[x] = q.t === 'regeneration' ? R(o[x] * k) : o[x] * k; if (o.inflige > 1) o.inflige = 1 + (o.inflige - 1) * k; if (o.subi < 1) o.subi = Math.max(.05, 1 - (1 - o.subi) * k); if (q.desc) o.desc = texteBooste(q, o, k); return o; };
 
 // equipes = [[cle, ...4], [cle, ...4]], donnees = data.json. Une cle seule = niveau 50 sans rien d'autre (PvP).
 // En solo une place est { c: cle, niv: niveau de combat, pv: +% PV, def: +% DEF, dup: doublons, sorts: sorts appris }.
@@ -88,7 +89,7 @@ function multiplicateur(e, a, c) { // tout ce qui multiplie un coup, sans consom
   if (q = passif(c, 'aguerri')) m *= 1 - Math.min((c.rencontres[a.id] || 0) * q.v, q.max) / 100;
   if ((q = passif(a, 'chasseur')) && c.pv / c.pvMax < a.pv / a.pvMax) m *= 1 + q.v / 100;
   if (passif(a, 'karma') && a.subi > a.inflige) m *= 1 + a.passif.v / 100;
-  if (passif(c, 'karma') && c.inflige > c.subi) m *= 1 + c.passif.v / 100;
+  if (passif(c, 'karma') && c.inflige > c.subi) m *= 1 + sansBonus(c.passif) / 100;
   if (c.pv / c.pvMax < .25 && (q = equipier(e, c, 'gardien'))) m *= 1 - q.v / 100;
   if (c.garde) m /= 2;
   if (c.posture) m *= .6;
@@ -406,6 +407,7 @@ const devant = (q, p, a, b, main) => a > b + 1e-6 || (Math.abs(a - b) <= 1e-6 &&
 export function suivant(e) {
   const ev = [];
   if (e.encore) { e.encore = false; ev.push({ t: 'rejoue', id: e.actif }); return ev; }
+  if (!e.tour) for (const p of e.persos) if (passif(p, 'grace')) humeurs(e, p, ev); // Aurelle a son bonus avant le premier tour
   for (let garde = 0; garde < 60 && e.fin < 0; garde++) {
     const L = e.persos.filter(vivant);
     const attente = Math.min(...L.map(p => Math.max(0, SEUIL - p.init) / Math.max(1, p.vit)));
@@ -481,7 +483,7 @@ function caprices(e, p, ev) {
 }
 function masque(e, p, ev) { // Marlo : un tour il rit, un tour il pleure
   if (p.passif.t !== 'instable') return; const v = p.passif.v, n = p.joues, k = n >> 1;
-  if (n % 2) { ev.push({ t: 'passif', id: p.id, quoi: 'pleure' }); modifier(e, p, ['vit', 'atk', 'def'][k % 3], -Math.max(1, R(v / 2)) * (k % 3 === 0 ? leger(e, p) : 1), 2, ev); return; }
+  if (n % 2) { ev.push({ t: 'passif', id: p.id, quoi: 'pleure' }); modifier(e, p, ['vit', 'atk', 'def'][k % 3], -Math.max(1, R(sansBonus(p.passif) / 2)) * (k % 3 === 0 ? leger(e, p) : 1), 2, ev); return; }
   ev.push({ t: 'passif', id: p.id, quoi: 'joie' });
   if (k % 4 < 2) modifier(e, p, k % 4 ? 'vit' : 'atk', v, 2, ev); else if (k % 4 === 2) { if (abriter(e, p, Math.max(1, R(p.pvMax * v / 200)), ev)) ev.push({ t: 'bouclier', id: p.id, n: p.bouclier }); } else soigner(p, Math.max(1, R(p.pvMax * v / 200)), ev);
 }
