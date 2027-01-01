@@ -84,4 +84,4 @@ Puis elle recharge le jeu. Pour les tickets, remplacer `gemmes` par `tickets` pa
 
 ## À reporter sur PC
 
-Rien pour l'instant.
+- Provocation de Garran, Nereus et Brannok : elle tient jusqu'au prochain tour du provocateur, même si un ennemi joue plusieurs fois avant. Avant, chaque ennemi n'était forcé que pendant un seul de ses tours. Décidé le 2027-01-01.

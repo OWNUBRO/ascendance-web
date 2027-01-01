@@ -306,7 +306,7 @@ function coupDeSort(e, a, vise, s, ev, k = 1) { // k : part du coup (2e coup de 
   if (s.eff === 'charme') { c.charme = true; ev.push({ t: 'charme', id: c.id, par: a.id }); }
   if (s.eff === 'duel') { c.provoque = { par: a.id, tours: dureeMal(e, c, s.duree), duel: true }; a.provoque = { par: c.id, tours: s.duree, duel: true }; ev.push({ t: 'duel', id: c.id, par: a.id }); }
   if (s.eff === 'traque' && vivant(c)) { a.traque = { c: c.id, nb: s.nb, v: s.v }; ev.push({ t: 'traque', id: c.id, par: a.id }); }
-  if (s.eff === 'provocation') { c.provoque = { par: a.id, tours: dureeMal(e, c, s.duree) }; ev.push({ t: 'provoque', id: c.id, par: a.id }); }
+  if (s.eff === 'provocation') { c.provoque = { par: a.id, tours: 1, tient: true }; /* tient : jusqu'au prochain tour du provocateur, quel que soit le nombre de tours que joue la cible */ ev.push({ t: 'provoque', id: c.id, par: a.id }); }
   if (vivant(c)) talion(e, a, c, s, ev);
   if (s.eff === 'echo' && d > 0 && vivant(c)) { a.echo = { c: c.id, n: Math.max(1, R(d * s.v / 100)) }; ev.push({ t: 'echoPose', id: c.id, par: a.id }); }
   if (s.eff === 'chaine' && d > 0) {
@@ -415,7 +415,8 @@ export function suivant(e) {
     e.actif = p.id; e.tour++;
     ev.push({ t: 'tour', id: p.id, tour: e.tour });
     if (e.tour === PROLONGATION.debut + 1) ev.push({ t: 'prolongation' });
-    if (p.provoque) p.provoque.tours--; // il reste provoque pendant tout ce tour, voir finir
+    for (const q of e.persos) if (q.provoque?.tient && (q.provoque.par === p.id || !vivant(e.persos[q.provoque.par]))) q.provoque = null; // le provocateur rejoue, ou il est mort
+    if (p.provoque && !p.provoque.tient) p.provoque.tours--; // il reste provoque pendant tout ce tour, voir finir
     if (p.bouclierTours && --p.bouclierTours <= 0) { if (p.bouclier > 0) ev.push({ t: 'bouclierFin', id: p.id }); p.bouclier = 0; p.immunise = false; }
     let boum = 0; p.buffs = p.buffs.filter(b => { if (b.t === 'action') { p.rejoue = Math.min(4, p.rejoue + 1); ev.push({ t: 'achat', id: p.id, quoi: 'rejoue' }); } if (--b.tours > 0) return true; retirer(p, b); if (b.t === 'bombe') boum += b.deg; return false; });
     if (boum) { p.pv = Math.max(0, p.pv - boum); relever(e, p, ev); ev.push({ t: 'explose', id: p.id }, { t: 'degats', id: p.id, n: boum, absorbe: 0, pv: p.pv, bouclier: p.bouclier, mort: p.pv <= 0, bombe: true }); suite(ev); if (!vivant(p)) { p.init = 0; e.actif = -1; if (verifierFin(e, ev)) break; continue; } }
