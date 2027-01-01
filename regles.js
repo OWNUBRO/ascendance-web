@@ -63,6 +63,7 @@ export function creer(donnees, equipes, graine, etage = null) {
   }
   for (const c of [0, 1]) { const a = camp(e, c).find(p => passif(p, 'aguerri')); if (a) for (const x of camp(e, 1 - c)) x.provoque = { par: a.id, tours: 1 }; }
   if (etage) preparerEtage(e, etage);
+  for (const p of e.persos) if (passif(p, 'grace')) { gracier(p, 1); p.pv = p.pvMax; } // Aurelle entre avec son bonus et tous ses PV
   return e;
 }
 
@@ -116,6 +117,7 @@ function calculer(e, a, c, mult, perce, ev) {
   return d;
 }
 function relever(e, c, ev) { // Taran : ses ancetres le relevent, une fois
+  if (c.pv > 0 && passif(c, 'grace')) gracier(c);
   if (c.pv <= 0 && c.aube && vivant(e.persos[c.aube.par])) { c.pv = Math.max(1, R(c.pvMax * c.aube.v / 100)); c.aube = null; ev.apres = { t: 'aubeSauve', id: c.id, pv: c.pv }; return; } // Solenne
   if (c.pv > 0 || c.releve || !passif(c, 'ancetres')) return; c.releve = true; c.pv = Math.max(1, R(c.pvMax * c.passif.v / 100)); ev.apres = { t: 'passif', id: c.id, quoi: 'ancetres', pv: c.pv };
 }
@@ -407,7 +409,7 @@ const devant = (q, p, a, b, main) => a > b + 1e-6 || (Math.abs(a - b) <= 1e-6 &&
 export function suivant(e) {
   const ev = [];
   if (e.encore) { e.encore = false; ev.push({ t: 'rejoue', id: e.actif }); return ev; }
-  if (!e.tour) for (const p of e.persos) if (passif(p, 'grace')) humeurs(e, p, ev); // Aurelle a son bonus avant le premier tour
+  if (!e.tour) for (const p of e.persos) if (passif(p, 'grace')) { const plein = p.pv === p.pvMax; humeurs(e, p, ev); if (plein) { gracier(p, 1); p.pv = p.pvMax; } } // l'expedition change les PV apres creer
   for (let garde = 0; garde < 60 && e.fin < 0; garde++) {
     const L = e.persos.filter(vivant);
     const attente = Math.min(...L.map(p => Math.max(0, SEUIL - p.init) / Math.max(1, p.vit)));
@@ -467,11 +469,14 @@ const CYCLE_EL = ['Eau', 'Feu', 'Foudre', 'Glace'];
 function recalculer(p, cle, k) { // rend l'ancien bonus, pose le nouveau (en %)
   const d = p.bonus[cle] || {}, n = {}; for (const s of TOUT) { p[s] -= d[s] || 0; n[s] = k[s] ? R(p[s] * k[s] / 100) : 0; p[s] += n[s]; } p.bonus = { ...p.bonus, [cle]: n }; p.pv = Math.min(p.pv, p.pvMax);
 }
-const partout = v => ({ atk: v, def: v, vit: v, pvMax: v }), rendu = (p, cle) => p.pv / (p.pvMax - (p.bonus[cle]?.pvMax || 0));
+const partout = v => ({ atk: v, def: v, vit: v, pvMax: v });
+// part des PV. Aurelle : par rapport a ses PV max avec le bonus complet, car les siens baissent avec ses PV
+export const partPV = p => p.passif.t === 'grace' ? Math.min(1, p.pv / ((p.pvMax - (p.bonus.grace?.pvMax || 0)) * (1 + p.passif.v))) : p.pv / p.pvMax;
+function gracier(p, part = partPV(p)) { const v = Math.pow(part, 1.5) * 100 * p.passif.v; recalculer(p, 'grace', partout(v)); return v; }
 function humeurs(e, p, ev) {
   const q = p.passif; let v;
   if (q.t === 'bobine') { v = e.sol && e.sol !== p.el ? 3 * q.v : 0; recalculer(p, 'bobine', partout(v)); if (v) ev.push({ t: 'passif', id: p.id, quoi: 'bobine' }); }
-  else if (q.t === 'grace') { v = Math.pow(Math.min(1, rendu(p, 'grace')), 1.5) * 100 * q.v; recalculer(p, 'grace', partout(v)); if (v >= 1) ev.push({ t: 'passif', id: p.id, quoi: 'grace' }); }
+  else if (q.t === 'grace') { v = gracier(p); if (v >= 1) ev.push({ t: 'passif', id: p.id, quoi: 'grace' }); }
   else if (q.t === 'abois') { v = Math.pow(Math.max(0, 1 - p.pv / p.pvMax), 1.3) * 100 * q.v; recalculer(p, 'abois', { vit: v }); if (v >= 1) ev.push({ t: 'passif', id: p.id, quoi: 'abois' }); }
 }
 const ROUE = ['atk', 'def', 'vit'];

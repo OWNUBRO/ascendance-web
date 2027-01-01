@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'; import fs from 'node:fs'; import * as G
 const D = JSON.parse(fs.readFileSync(new URL('./data.json', import.meta.url))), N = Object.keys(D.persos); let h = +(process.argv[2] || 1); const al = n => { h = (h * 1103515245 + 12345) & 0x7fffffff; return (h >> 8) % n; };
 const vus = new Set(), t0 = performance.now(); let nb = 0, coups = 0, max = 0;
 while (performance.now() - t0 < 20000) {
-  const eq = [0, 1].map(() => Array.from({ length: 1 + al(4) }, () => N[al(N.length)])), e = G.creer(D, eq, al(1e9)), base = e.persos.map(p => [p.atk, p.def, p.vit, p.pvMax]); G.suivant(e); nb++;
+  const eq = [0, 1].map(() => Array.from({ length: 1 + al(4) }, () => N[al(N.length)])), e = G.creer(D, eq, al(1e9)), base = e.persos.map(p => ['atk', 'def', 'vit', 'pvMax'].map(k => p[k] - (p.bonus.grace?.[k] || 0))); G.suivant(e); nb++;
   while (e.fin < 0) {
     const p = e.persos[e.actif]; assert.ok(p && p.pv > 0, 'un mort joue'); const L = G.actions(e, p); let x = L[al(L.length)]; if (al(2)) { const S = L.filter(y => y.s >= 1); if (S.length) x = S[al(S.length)]; }
     assert.ok(G.valide(e, x)); const avant = JSON.stringify(e), r = G.apercu(e, x), o = G.ordre(e, 8); assert.equal(JSON.stringify(e), avant, 'apercu ou ordre change le combat'); for (const k in r.degats) assert.ok(r.degats[k] >= 0); assert.ok(o.every(i => e.persos[i].pv > 0));
