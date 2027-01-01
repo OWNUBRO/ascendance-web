@@ -36,7 +36,7 @@ export function deReper(X, Y, Z) {
 const ecarte = n => Math.abs(n.Z) < .999 ? V(0, 0, 1) : V(1, 0, 0), croix = (a, b) => V(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
 const deux = (p, s) => { p = p.GetSafeNormal(); if (Math.abs(M.DotProduct(p, s.GetSafeNormal())) > .9999) s = ecarte(p); return [p, s]; };
 export const M = {
-  Abs: Math.abs, Atan2: Math.atan2, Cos: Math.cos, Sin: Math.sin, Sqrt: Math.sqrt, Max: Math.max, Min: Math.min, Atoi: x => x,
+  Abs: Math.abs, FloorToFloat: Math.floor, Atan2: Math.atan2, Cos: Math.cos, Sin: Math.sin, Sqrt: Math.sqrt, Max: Math.max, Min: Math.min, Atoi: x => x,
   Clamp: (x, a, b) => Math.max(a, Math.min(b, x)), Square: x => x * x, Cube: x => x * x * x, FRand: Math.random, RandBool: () => Math.random() < .5, FRandRange: (a, b) => a + (b - a) * Math.random(), RandRange: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
   RoundToInt: x => Math.floor(x + .5), Lerp: (a, b, t) => typeof a === 'number' ? a + (b - a) * t : V(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t),
   VRand: () => { const z = Math.random() * 2 - 1, a = Math.random() * 6.28318, r = Math.sqrt(1 - z * z); return V(r * Math.cos(a), r * Math.sin(a), z); },

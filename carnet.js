@@ -1,6 +1,6 @@
 // Le carnet : un resume en texte des derniers combats, garde dans le navigateur (cle « combats »), pour discuter de l'equilibrage. Rien ne part sur le serveur.
 import { nomSort } from './expedition.js';
-const MAX = 30;
+const MAX = 30, MOTS = { abrite: 'dégâts pris par', clone: 'clone de', zap: 'TREMPÉ sur', soinBloque: 'soin ou bouclier bloqué sur', aubeSauve: 'DERNIÈRE AUBE sur', traqueFrappe: 'TRAQUE de' };
 export const lireCarnet = stock => { try { const L = JSON.parse(stock.getItem('combats')); return Array.isArray(L) ? L : []; } catch { return []; } };
 export function creerCarnet(D, moi) {
   const B = [], lignes = [], reac = {}, de = i => B[i] ||= { deg: 0, subi: 0, soin: 0, tours: 0, passif: 0, ko: 0 }; let tour = 0;
@@ -10,8 +10,10 @@ export function creerCarnet(D, moi) {
       let l = null; const L = [], ouvrir = (qui, action = false) => L.push(l = { tour, qui, action, argent: [], reac: [], d: new Map(), s: new Map() });
       for (const e of ev) {
         if (e.t === 'tour') { tour = e.tour; ouvrir(`${nom(E, e.id)}, début de tour`); }
-        else if (e.t === 'action') { const p = E.persos[e.id], s = e.sort >= 0 ? p.sorts[e.sort] : null; if (!e.liberee) de(e.id).tours++; ouvrir(`${nom(E, e.id)} : ${e.sort === -2 ? 'Garde' : s ? nomSort(D, p.cle, s) : 'Attaque'}${e.sort === -2 || s?.aoe ? '' : ` > ${nom(E, e.c)}`}`, true); }
+        else if (e.t === 'action') { const p = E.persos[e.id], s = e.sort >= 0 ? p.sorts[e.sort] : null; if (!e.liberee && !e.charme) de(e.id).tours++; ouvrir(`${nom(E, e.id)}${e.charme ? ' (charmé)' : ''} : ${e.sort === -2 ? 'Garde' : s ? nomSort(D, p.cle, s) : 'Attaque'}${e.sort === -2 || s?.aoe ? '' : ` > ${nom(E, e.c)}`}`, true); }
         else if (e.t === 'reaction') { if (!l) ouvrir(''); l.reac.push(e.nom); const k = E.persos[e.par].camp === moi ? 0 : 1; (reac[e.nom] ||= [0, 0])[k]++; }
+        else if (e.t === 'scelle') { if (!l) ouvrir(''); l.reac.push(`${e.nom} bloqué par ${nom(E, e.id)}`); }
+        else if (MOTS[e.t]) { if (!l) ouvrir(''); l.reac.push(`${MOTS[e.t]} ${nom(E, e.id)}`); }
         else if (e.t === 'riposte') { if (!l) ouvrir(''); l.reac.push(`CONTRE de ${nom(E, e.id)}`); }
         else if (e.t === 'argent' || e.t === 'pari') { if (!l) ouvrir(''); l.argent.push(e.t === 'pari' ? `${e.gagne ? 'gagné' : 'perdu'}, mise ${e.mise} $, reste ${e.total} $` : `${nom(E, e.id)} ${e.n > 0 ? '+' : ''}${e.n} $ (${e.total} $)`); }
         else if (e.t === 'passif') de(e.id).passif++;

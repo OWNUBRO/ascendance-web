@@ -16,5 +16,5 @@ const buff = q => tirer(500, BH, 0, (e, ev) => type(ev, 'achat')[0].quoi === q);
 { const [e] = buff('x2'), a = G.estimer(e, e.persos[0], e.persos[1]); agir(e, 0, -1, 1); assert.equal(a, 2 * G.estimer(e, e.persos[0], e.persos[1])); }
 { const [e] = buff('argent'), j = e.persos[0]; agir(e, 0, -1, 1); assert.equal(j.argent, 400); for (let k = 0; k < 3; k++) tour(e, 0); assert.equal(j.gainArgent, 1); }
 { const e = duel(1800), j = e.persos[0]; agir(e, 0, BT, 0); assert.deepEqual([j.atk, j.def, j.vit, j.gainArgent, j.argent], [840, 560, 2100, 2, 900]); agir(e, 0, BT, 0); assert.deepEqual([j.atk, j.gainArgent], [1176, 3]); for (let k = 0; k < 5; k++) tour(e, 0); assert.equal(j.atk, 1176, 'permanent'); }
-{ const e = G.creer(D, [['Joker', 'Joker', 'Joker', 'Joker'], ['Momo']], 3); assert.equal(e.persos[0].pvMax, 7500, 'pas d Harmonie sans elements'); }
+{ const e = G.creer(D, [['Joker', 'Joker', 'Joker', 'Joker'], ['Momo']], 3); assert.equal(e.persos[0].pvMax, 9750, 'pas d Harmonie sans elements'); }
 console.log('joker ok');

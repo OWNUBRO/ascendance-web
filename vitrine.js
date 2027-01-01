@@ -42,15 +42,15 @@ export class Vitrine {
   #tete(x) { const o = x.os('head'); return o ? o.getWorldPosition(new T.Vector3()) : new T.Vector3(0, 1.5, 0); }
   camera_(v, depuis) { this.voulu = v; this.cam = { ...v, z: depuis }; }
   // montre un coup (Demontrer, VitrinePerso.cpp) : nb = mannequins vises, 0 = sort sur soi
-  async coup(clip, nb) {
+  async coup(clip, nb, eff) {
     const x = this.L[0], j = this.jeton; if (!x || !x.clips[clip]) return; await this.fx.m.charger(); if (j !== this.jeton) return;
     while (this.pailles.length < 3) { const i = this.pailles.length, p = mannequin(this.fx.m), l = 2.45 + (i ? .55 : 0), k = [0, 1.5, -1.5][i]; p.position.set(AXE.x * l - AXE.z * k, 0, AXE.z * l + AXE.x * k); p.rotation.y = Math.atan2(AXE.z, -AXE.x); this.g.add(p); this.pailles.push(p); }
-    this.demo = { t: 0, nb, clip, duree: x.clips[clip].duration ?? x.infos.clips[clip].duree, impact: MoteurFx.impact(x.cle, clip), lance: false, el: clip === 'normale' ? null : x.infos.el }; this.nb = nb;
+    this.demo = { t: 0, nb, clip, eff, duree: x.clips[clip].duration ?? x.infos.clips[clip].duree, impact: MoteurFx.impact(x.cle, clip), lance: false, el: clip === 'normale' ? null : x.infos.el }; this.nb = nb;
   }
   #demo(dt) {
     const d = this.demo, x = this.L[0]; if (!x) return;
     if (d) { d.t += dt; const t = d.t - ELAN;
-      if (t >= 0 && !d.lance) { d.lance = true; if (d.nb) x.racine.rotation.y = Math.atan2(AXE.x, AXE.z); x.jouer(d.clip, { fondu: .12 }); this.fx.m.lancer(x, d.nb ? this.pailles.slice(0, d.nb).map(p => p.userData.X) : [x], d.nb || 1, d.clip); }
+      if (t >= 0 && !d.lance) { d.lance = true; if (d.nb) x.racine.rotation.y = Math.atan2(AXE.x, AXE.z); x.jouer(d.clip, { fondu: .12 }); this.fx.m.lancer(x, d.nb ? this.pailles.slice(0, d.nb).map(p => p.userData.X) : [x], d.nb || 1, d.clip, 0, 0, undefined, '', d.eff); }
       if (d.nb && t >= d.impact && t - dt < d.impact) this.surImpact?.(d.el); if (t > d.duree + 1.1) this.demo = null; }
     this.large += ((this.demo ? 1 : 0) - this.large) * Math.min(1, dt * (this.demo ? 9 : 4.5)); this.nombre += (Math.max(1, this.nb) - this.nombre) * Math.min(1, dt * 9);
     this.pailles.forEach((p, i) => { p.visible = i < this.nb && this.large > .12; if (!p.visible) return; const t = this.demo ? this.demo.t - ELAN - this.demo.impact - .05 * i : 9; p.children[0].rotation.z = t > 0 ? .42 * Math.exp(-3.4 * t) * Math.sin(12 * t) : 0; p.scale.setScalar(1.72 * Math.max(.01, T.MathUtils.smoothstep(this.large, .1, .55))); });

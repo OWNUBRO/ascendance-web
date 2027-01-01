@@ -51,6 +51,7 @@ export const I = {
   liens: l('M4 12a4 4 0 0 1 4-4h3M20 12a4 4 0 0 1-4 4h-3M8 12h8', 2.600),
   croix: l('M4 4l16 16M20 4 4 20', 4), info: t('M10 9h4v13h-4zM10 2h4v4h-4z'), ok: l('M3 12l6 7L21 4', 4), retour: t('M10 3v5h11v8H10v5L1 12z'), son: t('M3 8h5l6-6v20l-6-6H3z') + l('M17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14', 2), muet: t('M3 8h5l6-6v20l-6-6H3z') + l('M17 9l5 6M22 9l-5 6', 2),
 };
+Object.assign(I, { dechainement: I.rage, doubleLame: I.frenesie, dette: I.pacte, coupRempart: I.rempart, abri: I.bouclier, lameTrempee: I.forge, clone: I.souffle, trempe: t('M12 1.500c4 5 7.500 9 7.500 13a7.500 7.500 0 0 1-15 0c0-4 3.500-8 7.500-13z'), prise: I.GEL, malediction: I.coupDeGrace, traque: I.oeil, duel: t('M3 2l9 8 9-8-1 5-6 5 5 5 2-1-1 3 2 2-2 1-2-2-3 1 1-2-5-5-5 5 1 2-3-1-2 2-2-1 2-2-1-3 2 1 5-5-6-5z'), morsure: I.croc, charme: t('M12 21C5 15.500 2 12 2 8a5.500 5.500 0 0 1 10-3 5.500 5.500 0 0 1 10 3c0 4-3 7.500-10 13z'), aube: t('M2 17h20v3H2zM5 15a7 7 0 0 1 14 0zM10.500 1h3v5h-3zM2 5.500 4 3.500l3.500 3.500-2 2zM22 5.500 20 3.500 16.500 7l2 2z') });
 export const icone = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">${I[n] || ''}</svg>`;
 export const PASSIF_IC = { fureur: 'rage', premierSang: 'croc', sangFroid: 'croc', aguerri: 'provocation', exploiteur: 'oeil', rebond: 'bouclier', debutFort: 'haut', vaBanque: 'coupDeGrace', combo: 'haut', rage: 'rage', regeneration: 'AURORE', larve: 'larve' };
 export const icPassif = p => p.reac || PASSIF_IC[p.t] || p.t;
