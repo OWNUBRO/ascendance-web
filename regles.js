@@ -8,7 +8,8 @@ const R = Math.round;
 
 const PAIRES = { 'Feu+Foudre': 'EXPLOSION', 'Eau+Foudre': 'ÉLECTROCUTION', 'Eau+Glace': 'GEL', 'Feu+Glace': 'CHOC THERMIQUE', 'Eau+Feu': 'VAPEUR', 'Foudre+Glace': 'AURORE' };
 export const elSort = (p, s) => s?.el || s?.eff === 'lameTrempee' && p.lame || p.el; // Castor et Lumi ont un sort d'un autre element que le leur, Isolde frappe avec celui qu'elle a avale
-export const reaction = (a, b) => (a && b && PAIRES[[a, b].sort().join('+')]) || '';
+const DUO = {}; for (const k in PAIRES) { const [a, b] = k.split('+'); (DUO[a] ||= {})[b] = (DUO[b] ||= {})[a] = PAIRES[k]; }
+export const reaction = (a, b) => (a && b && DUO[a]?.[b]) || '';
 
 // ---------- hasard reproductible (mulberry32)
 function hasard(e) {

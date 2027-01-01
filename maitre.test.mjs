@@ -15,4 +15,6 @@ for (let k = 0; k < 30; k++) { // vu de l'autre camp, la chance de gagner est l'
 { // elle bat l'IA normale, memes equipes des deux cotes
   let w = 0, n = 0; for (let k = 0; k < 12; k++) { const eq = equipes(); for (const c of [0, 1]) { const e = debut(eq, k); while (e.fin < 0) { assert.ok(e.tour < 250, 'combat sans fin'); G.jouer(e, e.persos[e.actif].camp === c ? new Arbre(e, juge).penser(1e9, 300).bilan()[0].x : G.choisirIA(e, 60, 1e9)); G.suivant(e); } w += e.fin === c; n++; } }
   console.log(`maitre contre IA normale : ${w} / ${n}`); assert.ok(w > n / 2); }
+{ // le calcul rapide, en WebAssembly, juge comme le calcul simple
+  const lent = creerJuge(R, false); for (let k = 0; k < 40; k++) { const e = debut(equipes(), k); for (let i = 0; i < k && e.fin < 0; i++) { G.jouer(e, G.choisirIA(e, 0)); G.suivant(e); } assert.ok(Math.abs(juge(e) - lent(e)) < 1e-5); } }
 console.log('maitre ok');
