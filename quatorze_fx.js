@@ -8,7 +8,6 @@ Object.assign(AURAS, { anton: { G: 9, C1: 'Foudre', C2: 'Or' }, colombe: { G: 12
 /* image de l'impact et contact : les memes que dans l'animation (anim_impacts.json) */
 const A = (nom, E, Arme, Coups) => ATELIER[nom] = { E, Arme, Coups };
 /*COUPS*/
-A('anton', 'Foudre', 'Lourde', { normale: [17, true], elem: [19, true], aoe: [26, false], tournee: [18, false], passer: [27, false] });
 A('sigrid', 'Glace', 'Lourde', { normale: [18, true], elem: [26, true], aoe: [36, false], muraille: [20, false], eclats: [21, false] });
 A('bjorn', 'Glace', 'Griffes', { normale: [16, true], elem: [18, true], aoe: [29, false], hiberner: [34, false], taniere: [17, false] });
 A('calixte', 'Feu', 'Arc', { normale: [16, false], elem: [26, false], aoe: [25, false], tourner: [36, false], vider: [40, false] });
@@ -21,6 +20,7 @@ A('alienor', 'Feu', 'Lame', { normale: [16, true], elem: [21, false], aoe: [28, 
 A('cassandre', 'Glace', 'Magie', { normale: [16, false], elem: [25, false], aoe: [33, false], prophetie: [36, false], malheur: [32, false] });
 A('ondine', 'Eau', 'Magie', { normale: [19, false], elem: [25, false], aoe: [37, false], bulle: [36, false], tourbillon: [33, false] });
 A('jett', 'Foudre', 'Lourde', { normale: [15, true], elem: [18, false], aoe: [20, false], bis: [30, false], solo: [47, false] });
+A('anton', 'Foudre', 'Lourde', { normale: [17, true], elem: [19, true], aoe: [26, false], tournee: [18, false], passer: [27, false] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };
