@@ -18,6 +18,7 @@ export function ouvrirDraft({ D, P, hub, nom, table, avis, deja = [], choix = []
   }
   function suite() { rendre(); const E = X.etape(); if (!E) { clearTimeout(minuteur); minuteur = setTimeout(() => fini({ eq: X.eq }), 1300); son('son_succes', .6); return; } if (E[1] === 1) minuteur = setTimeout(() => { const n = X.ia(); choisir(n); vu = n; bruit(E[0], n); suite(); }, 1100); else if (X.raison(vu)) { vu = J.find(n => !X.raison(n)) || vu; rendre(); } }
   const bruit = (q, n) => { son(q === 'ban' ? 'son_erreur' : 'son_confirmation', .6); if (q === 'pick') voix(n, 'choix', true); };
+  z.onchange = e => { if (e.target.matches('[data-tri]')) { F.tri = e.target.value; rendre(); } };
   z.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('dq')) { if (!arme) { arme = true; son('son_clic', .5); setTimeout(() => { if (arme) { arme = false; if (document.body.dataset.ecran === 'draft') rendre(); } }, 2500); return rendre(); } clearTimeout(minuteur); son('son_retour', .6); return fini(null); }
     const v = b.dataset.v; if (b.dataset.a === 'del') { changerFiltre(F, v); son('son_onglet', .5); rendre(); } else if (b.dataset.a === 'dvu') { vu = v; son('son_clic', .4); rendre(); } else if (b.dataset.a === 'dok') { const E = X.etape(); if (b.getAttribute('aria-disabled') || !E || E[1] !== 0 || !choisir(vu)) return son('son_erreur', .5); bruit(E[0], vu); suite(); } };
   return new Promise(r => { fini = x => { arme = false; r(x); }; suite(); });

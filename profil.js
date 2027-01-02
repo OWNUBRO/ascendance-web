@@ -1,7 +1,7 @@
 // Le profil du joueur : gemmes, tickets, persos, niveaux, missions, Chateau (ProfilJoueurSubsystem.cpp + ContenuDefinitions.cpp du PC).
 // Garde dans le navigateur, et sur le serveur si le joueur a un compte (compte.js). La sauvegarde existe en deux copies : si l'une est abimee, l'autre sert.
 import { etage, flux } from './chateau.js'; import * as X from './expedition.js';
-export const COUT = 150, NIVMAX = 50, DOUBMAX = 5, PITY = 80, NBVED = 6 /* le joueur choisit ses six SSR de la banniere Selection */, LIMITE = 'Joker', FIN_LIMITE = new Date(2027, 0, 22), RUNS = 2; // LIMITE : ce perso ne s'obtient que dans sa banniere, jusqu'a FIN_LIMITE
+export const COUT = 150, NIVMAX = 50, DOUBMAX = 5, PITY = 80, NBEQ = 6, NBVED = 6 /* le joueur choisit ses six SSR de la banniere Selection */, LIMITE = 'Joker', FIN_LIMITE = new Date(2027, 0, 22), RUNS = 2; // LIMITE : ce perso ne s'obtient que dans sa banniere, jusqu'a FIN_LIMITE
 const PITYS = { standard: 'pity', selection: 'pityVed', limite: 'pityLim' }, RANG = { R: 0, SR: 1, SSR: 2 }, RENDU = { R: 30, SR: 75, SSR: 150 }, JOUR = 864e5;
 export const expPour = l => 100 + 25 * (l - 1);
 export const bonusNiv = l => Math.max(0, l - 1), bonusPV = l => Math.floor(Math.max(0, l - 1) * 3 / 5), bonusDef = l => Math.floor(Math.max(0, l - 1) * 2 / 5);
@@ -16,7 +16,7 @@ const A = [['A_Persos10', 'Obtiens 10 persos', '', 10, 300, 0, nbPersos], ['A_Pe
 const TABLE = { jour: J, semaine: S, succes: A };
 const jourDe = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, lundi = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
 const graine = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-const NEUF = { v: 1, compte: '', quand: 0, pseudo: '', cree: false, gemmes: 0, tickets: 0, persos: {}, equipe: [], pity: 0, pityVed: 0, garantie: false, pityLim: 0, garLim: false, vedettes: [], offerte: false, historique: [], invocations: 0, compteurs: {}, qJour: [], dJour: '', bonusJour: false, qSem: [], dSem: '', succes: [], vicJour: 0, dVic: '', victoires: 0, defaites: 0, etageMax: 0, etoiles: [], choix: '', propositions: [], cadeau: '', tuto: false, pas: 0, exp: null, runs: 0, dRuns: '', runPct: 100, expGagnees: 0, meilleurActe: 0 };
+const NEUF = { v: 1, compte: '', quand: 0, pseudo: '', cree: false, gemmes: 0, tickets: 0, persos: {}, equipe: [], pity: 0, pityVed: 0, garantie: false, pityLim: 0, garLim: false, vedettes: [], equipes: [], slot: 0, offerte: false, historique: [], invocations: 0, compteurs: {}, qJour: [], dJour: '', bonusJour: false, qSem: [], dSem: '', succes: [], vicJour: 0, dVic: '', victoires: 0, defaites: 0, etageMax: 0, etoiles: [], choix: '', propositions: [], cadeau: '', tuto: false, pas: 0, exp: null, runs: 0, dRuns: '', runPct: 100, expGagnees: 0, meilleurActe: 0 };
 
 export function creerProfil(D, stock = globalThis.localStorage, alea = Math.random, horloge = () => new Date()) {
   const lire = k => { try { const x = JSON.parse(stock.getItem(k)); return x && x.v && x.persos ? x : null; } catch { return null; } };
@@ -35,6 +35,8 @@ export function creerProfil(D, stock = globalThis.localStorage, alea = Math.rand
     a: n => !!p.persos[n], niv: n => p.persos[n]?.niv || 0, dup: n => p.persos[n]?.dup || 0, exp: n => p.persos[n]?.exp || 0,
     puis: n => puissance(D.persos[n], Math.max(1, P.niv(n)), P.dup(n)), puisEquipe: (E = p.equipe) => E.reduce((s, n) => s + P.puis(n), 0),
     meilleure: () => Object.keys(p.persos).sort((a, b) => P.puis(b) - P.puis(a)).slice(0, 4),
+    equipes: () => Array.from({ length: NBEQ }, (_, i) => i === p.slot ? p.equipe : (p.equipes[i] || []).filter(P.a)), // les equipes gardees ; celle du slot en cours est toujours p.equipe
+    changerSlot(i) { if (i === p.slot || !(i >= 0 && i < NBEQ)) return; const T = P.equipes(); p.equipes = T; p.slot = i; p.equipe = [...T[i]]; P.sauver(); },
     equiper(E) { p.equipe = [...new Set(E)].filter(P.a).slice(0, 4); P.sauver(); },
     raison: () => p.equipe.length < 4 ? `Ton équipe a ${p.equipe.length}/4 persos : complète-la dans ÉQUIPE` : '',
     place: n => ({ c: n, niv: P.niv(n), pv: bonusPV(P.niv(n)), def: bonusDef(P.niv(n)), dup: P.dup(n) }), // un perso du joueur dans un combat solo
