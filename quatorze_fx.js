@@ -3,12 +3,14 @@ import { LAMES, ATELIER, AURAS } from './partitions.js';
 import { EMat, EVol, V, Arc, Al, Haut, fois, plus, Pal } from './outils_fx.js';
 const { Or, Blanc, Eau, Feu, Foudre, Glace, Jade, Rouge, Rose, Ombre, Cendre, Acier } = EMat, { Face, Debout, Roue, Tournoie, Fleche } = EVol;
 const arme = (bas, haut, os = 'Arme_R_0') => [os, [0, bas, 0], [0, haut, 0]];
-Object.assign(LAMES, { anton: [arme(-20, -86)], colombe: [], calixte: [arme(-8, -34)], thalia: [arme(-30, -96)], celsia: [], nivia: [], alienor: [arme(-20, -92)], cassandre: [], lian: [], sigrid: [arme(-24, -96)], nadja: [arme(-8, -40), arme(-8, -40, 'Arme_L_0')], ondine: [arme(-14, -60)], bjorn: [], jett: [arme(-16, -84)] });
+Object.assign(LAMES, { anton: [arme(-84, -136)], colombe: [], calixte: [arme(-8, -34)], thalia: [arme(-30, -96)], celsia: [], nivia: [], alienor: [arme(-20, -92)], cassandre: [], lian: [], sigrid: [arme(-78, -126)], nadja: [arme(-8, -40), arme(-8, -40, 'Arme_L_0')], ondine: [arme(-14, -60)], bjorn: [], jett: [arme(-16, -84)] });
 Object.assign(AURAS, { anton: { G: 9, C1: 'Foudre', C2: 'Or' }, colombe: { G: 12, C1: 'Glace', C2: 'Rose' }, calixte: { G: 10, C1: 'Feu', C2: 'Or' }, thalia: { G: 10, C1: 'Eau', C2: 'Blanc' }, celsia: { G: 10, C1: 'Feu', C2: 'Jade' }, nivia: { G: 12, C1: 'Glace', C2: 'Rose' }, alienor: { G: 26, C1: 'Or', C2: 'Feu' }, cassandre: { G: 24, C1: 'Glace', C2: 'Or' }, lian: { G: 10, C1: 'Eau', C2: 'Jade' }, sigrid: { G: 12, C1: 'Glace', C2: 'Acier' }, nadja: { G: 1, C1: 'Foudre', C2: 'Or' }, ondine: { G: 26, C1: 'Eau', C2: 'Rose' }, bjorn: { G: 12, C1: 'Glace', C2: 'Blanc' }, jett: { G: 9, C1: 'Foudre', C2: 'Rouge' } });
 /* image de l'impact et contact : les memes que dans l'animation (anim_impacts.json) */
 const A = (nom, E, Arme, Coups) => ATELIER[nom] = { E, Arme, Coups };
 /*COUPS*/
-A('anton', 'Foudre', 'Lourde', { normale: [22, true], elem: [30, true], aoe: [34, false], tournee: [30, false], passer: [24, false] });
+A('anton', 'Foudre', 'Lourde', { normale: [17, true], elem: [19, true], aoe: [26, false], tournee: [18, false], passer: [27, false] });
+A('sigrid', 'Glace', 'Lourde', { normale: [18, true], elem: [26, true], aoe: [36, false], muraille: [20, false], eclats: [21, false] });
+A('bjorn', 'Glace', 'Griffes', { normale: [16, true], elem: [18, true], aoe: [29, false], hiberner: [34, false], taniere: [17, false] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };
