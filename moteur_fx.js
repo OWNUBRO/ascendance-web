@@ -9,6 +9,7 @@ import { bruit } from './bruit.js';
 import { V, M, Q4, IDENTITE, plus, moins, fois, neg, copie, Al, Gauss, Pal, Arret, Lames, Coups, MatiereDe, EMat, EVol, EstFeu, EstRoche, EstGlace, MatRoche, SymboleEffet, deReper } from './outils_fx.js';
 import { partitionJoker } from './joker_fx.js';
 import { partitionQuatre } from './quatre_fx.js';
+import { partitionQuatorze, poserQuatorze } from './quatorze_fx.js';
 
 const lin = h => [0, 2, 4].map(k => ((parseInt(h.slice(k, k + 2), 16) / 255 + .055) / 1.055) ** 2.4), TEINTES = { feu: ['4a1a2b', 'a81c1f', 'f2440f', 'ff991a', 'fff29e'], gris: ['66669e', '9ea1d6', 'd6def7', 'ffffff', 'ffffff'], eau: ['0a3394', '1775db', '6bd1fa', 'ffffff', 'ffffff'] };
 const PLANCHES = { feu_explo1: ['explosion1', 30, 0, 'feu'], feu_explo2: ['explosion2', 30, 0, 'feu'], feu_foyer: ['flamme', 24, 1, 'feu'], feu_meche: ['meche', 16, 0, 'feu'], nuage: ['fumee', 30, 0, 'gris'], gerbe: ['gerbe', 30, 0, 'eau'], rouleau: ['vague', 30, 0, 'eau'] };
@@ -208,9 +209,9 @@ export class Effet extends Partitions(Base) {
   }
   /* ce qui dure : bouclier, vise, lien, lames de vengeance, deuil, provocation */
   etats(S, prov) {
-    const cle = JSON.stringify([S.Lames, S.Deuil, S.Bulle, S.Brume, S.Rage, S.bRagePrete, S.bContre, S.bVise, S.bTrempe, S.bMaudit, S.bCharme, S.bAube, S.bClone, S.bProie, S.bDuel, S.bTroisieme, S.Flammes, S.Lame, S.Abri?.X.id, S.Lie?.X.id, prov?.X.id]); if (cle === this.cle) return; const accroche = prov && prov !== this.prov; this.cle = cle; this.prov = prov;
+    const cle = JSON.stringify([S.Lames, S.Deuil, S.Bulle, S.Brume, S.Rage, S.bRagePrete, S.bContre, S.bVise, S.bTrempe, S.bMaudit, S.bCharme, S.bAube, S.bClone, S.bProie, S.bDuel, S.bTroisieme, S.Flammes, S.Lame, S.Abri?.X.id, S.Lie?.X.id, S.Rouge?.X.id, S.Q, prov?.X.id]); if (cle === this.cle) return; const accroche = prov && prov !== this.prov; this.cle = cle; this.prov = prov;
     for (const n in this.Essaims) for (const v of this.Essaims[n].V) { v.Tient = 0; v.Duree = Math.min(v.Duree, this.F - v.F0 + 4); } for (const k of this.Cartes) if (k.bMarque) { k.bMarque = false; k.Duree = this.F - k.F0 + 1; } for (const d of this.Doubles) d.Duree = Math.min(d.Duree, this.F - d.F0 + 4);
-    const avant = this.EtatsVus; this.EtatsVus = S; this.PoserEtats(avant); if (prov) this.Chaine(prov, EMat.Rouge, .30, accroche);
+    const avant = this.EtatsVus; this.EtatsVus = S; this.PoserEtats(avant); poserQuatorze(this, S.Q); if (S.Rouge) this.Chaine(S.Rouge, EMat.Rouge, .15, false, 20); if (prov) this.Chaine(prov, EMat.Rouge, .30, accroche);
   }
 }
 
@@ -262,7 +263,7 @@ export class MoteurFx {
   #neuf(X, cibles, E) { const e = new Effet(this); e.Acteur = this.fx(X); e.Cibles = cibles.map(c => this.fx(c)); e.Nom = X.cle.toLowerCase(); e.E = E ?? (X.cle === 'Nyx' ? EMat[X.el || X.infos.el] : MatiereDe(e.Nom)); /* Nyx change d'element a chaque tour */ this.L.push(e); return e; }
   /* un coup. cibles : la cible, puis les autres touches, puis le reste du camp. depart : secondes avant le clip. elan : metres parcourus avant de frapper. */
   lancer(X, cibles, n, clip, depart = 0, elan = 0, maison = X.racine.position, mat = '', eff = '', el = '') {
-    const e = this.#neuf(X, cibles), p = ue(maison), soi = cibles[0] === X, v = soi ? e.Acteur.GetActorForwardVector() : moins(e.Ci(0), p); v.Z = 0; const dist = soi ? 245 : v.Size(); e.N = M.Clamp(n, 1, cibles.length); e.Av = v.GetSafeNormal(); e.Dr = M.CrossProduct(V(0, 0, 1), e.Av); e.O = plus(p, fois(e.Av, elan * 100)); e.O.Z = 0; e.Etire = Math.max(0, dist - elan * 100 - 245); e.F = -depart * 30; if (mat) e.E = EMat[mat]; if (X.cle === 'Joker') partitionJoker(e, clip); else if (DESSINS.has(eff)) e.EcrireSort(eff, MoteurFx.impact(X.cle, clip) * 30); else if (!partitionQuatre(e, clip, eff, MoteurFx.impact(X.cle, clip) * 30, el)) e.Ecrire(clip); e.Partition.sort((a, b) => a.F - b.F); return e;
+    const e = this.#neuf(X, cibles), p = ue(maison), soi = cibles[0] === X, v = soi ? e.Acteur.GetActorForwardVector() : moins(e.Ci(0), p); v.Z = 0; const dist = soi ? 245 : v.Size(); e.N = M.Clamp(n, 1, cibles.length); e.Av = v.GetSafeNormal(); e.Dr = M.CrossProduct(V(0, 0, 1), e.Av); e.O = plus(p, fois(e.Av, elan * 100)); e.O.Z = 0; e.Etire = Math.max(0, dist - elan * 100 - 245); e.F = -depart * 30; if (mat) e.E = EMat[mat]; if (X.cle === 'Joker') partitionJoker(e, clip); else if (DESSINS.has(eff)) e.EcrireSort(eff, MoteurFx.impact(X.cle, clip) * 30); else if (!partitionQuatre(e, clip, eff, MoteurFx.impact(X.cle, clip) * 30, el) && !partitionQuatorze(e, clip, eff, MoteurFx.impact(X.cle, clip) * 30)) e.Ecrire(clip); e.Partition.sort((a, b) => a.F - b.F); return e;
   }
   static impact(cle, clip) { return (Coups(cle.toLowerCase()).Find(clip)?.Impact ?? 12) / 30; }
   static contact(cle, clip) { return !!Coups(cle.toLowerCase()).Find(clip)?.bContact; }

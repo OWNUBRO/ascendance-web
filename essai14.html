@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>Essai</title><script type="module">
+const D = await (await fetch('data.json')).json(), persos = Object.fromEntries(D.ordre.filter(n => D.persos[n].jouable).map(n => [n, { niv: 50, exp: 0, dup: 0 }]));
+sessionStorage.setItem('quatorzeprofil', JSON.stringify({ v: 1, cree: true, pseudo: 'Essai', persos, equipe: ['Anton', 'Calixte', 'Nivia', 'Ondine'] })); location.replace('./?j=quatorze&local');
+</script>
