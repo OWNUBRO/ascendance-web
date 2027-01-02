@@ -1,7 +1,7 @@
 // Le profil du joueur : gemmes, tickets, persos, niveaux, missions, Chateau (ProfilJoueurSubsystem.cpp + ContenuDefinitions.cpp du PC).
 // Garde dans le navigateur, et sur le serveur si le joueur a un compte (compte.js). La sauvegarde existe en deux copies : si l'une est abimee, l'autre sert.
 import { etage, flux } from './chateau.js'; import * as X from './expedition.js';
-export const COUT = 150, NIVMAX = 50, DOUBMAX = 5, PITY = 80, VEDETTE_PATCH = 'Akatsuki', FIN_PATCH = new Date(2027, 0, 2), LIMITE = 'Joker', FIN_LIMITE = new Date(2027, 0, 22), RUNS = 2; // LIMITE : ce perso ne s'obtient que dans sa banniere, jusqu'a FIN_LIMITE
+export const COUT = 150, NIVMAX = 50, DOUBMAX = 5, PITY = 80, VEDETTES = ['Calixte', 'Thalia', 'Anton', 'Cassandre', 'Nivia', 'Jett'] /* les six SSR de la banniere Selection, a changer avec FIN_PATCH */, FIN_PATCH = new Date(2027, 0, 16), LIMITE = 'Joker', FIN_LIMITE = new Date(2027, 0, 22), RUNS = 2; // LIMITE : ce perso ne s'obtient que dans sa banniere, jusqu'a FIN_LIMITE
 const PITYS = { standard: 'pity', selection: 'pityVed', limite: 'pityLim' }, RANG = { R: 0, SR: 1, SSR: 2 }, RENDU = { R: 30, SR: 75, SSR: 150 }, JOUR = 864e5;
 export const expPour = l => 100 + 25 * (l - 1);
 export const bonusNiv = l => Math.max(0, l - 1), bonusPV = l => Math.floor(Math.max(0, l - 1) * 3 / 5), bonusDef = l => Math.floor(Math.max(0, l - 1) * 2 / 5);
@@ -41,8 +41,8 @@ export function creerProfil(D, stock = globalThis.localStorage, alea = Math.rand
     nivMoyen: () => Math.floor(p.equipe.reduce((s, n) => s + bonusNiv(P.niv(n)), 0) / Math.max(1, p.equipe.length)), // bonus moyen, donne a l'IA
     donnerExp(L, x) { const M = []; for (const n of new Set(L)) { const q = p.persos[n]; if (!q || q.niv >= NIVMAX) continue; const a = q.niv; q.exp += x; while (q.niv < NIVMAX && q.exp >= expPour(q.niv)) q.exp -= expPour(q.niv++); if (q.niv >= NIVMAX) q.exp = 0; if (q.niv > a) M.push(`${D.persos[n].nom} niveau ${q.niv}`); } P.sauver(); return `+${x} EXP pour l'équipe` + (M.length ? '  ·  ' + M.join(', ') + ' !' : ''); },
     // invocations
-    ssr: () => PERMANENTS.filter(n => D.persos[n].rarete === 'SSR'), vedette: () => P.ssr().includes(p.vedette) ? p.vedette : VEDETTE_PATCH, verrouillee: () => P.ssr().includes(p.vedette),
-    choisirVedette(n) { if (P.ssr().includes(n)) { p.vedette = n; P.sauver(); } }, pityDe: b => p[PITYS[b]], garantieDe: b => b === 'limite' ? p.garLim : b === 'selection' && p.garantie, limiteOuverte: () => horloge() < FIN_LIMITE,
+    ssr: () => PERMANENTS.filter(n => D.persos[n].rarete === 'SSR'), vedettes: () => VEDETTES, vedette: () => VEDETTES.includes(p.vedette) ? p.vedette : VEDETTES[0], verrouillee: () => VEDETTES.includes(p.vedette),
+    choisirVedette(n) { if (VEDETTES.includes(n)) { p.vedette = n; P.sauver(); } }, pityDe: b => p[PITYS[b]], garantieDe: b => b === 'limite' ? p.garLim : b === 'selection' && p.garantie, limiteOuverte: () => horloge() < FIN_LIMITE,
     cout: nb => Math.max(0, nb - p.tickets) * COUT, manque: nb => p.gemmes < P.cout(nb) ? `Il te manque ${P.cout(nb) - p.gemmes} gemmes` : '',
     invoquer(nb, b) { if (P.manque(nb) || b === 'limite' && !P.limiteOuverte()) return []; p.gemmes -= P.cout(nb); p.tickets -= Math.min(nb, p.tickets); return tirer(nb, b); },
     offerte() { if (p.offerte) return []; p.offerte = true; return tirer(10, 'standard'); },
