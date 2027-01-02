@@ -21,6 +21,7 @@ A('cassandre', 'Glace', 'Magie', { normale: [16, false], elem: [25, false], aoe:
 A('ondine', 'Eau', 'Magie', { normale: [19, false], elem: [25, false], aoe: [37, false], bulle: [36, false], tourbillon: [33, false] });
 A('jett', 'Foudre', 'Lourde', { normale: [15, true], elem: [18, false], aoe: [20, false], bis: [30, false], solo: [47, false] });
 A('anton', 'Foudre', 'Lourde', { normale: [17, true], elem: [19, true], aoe: [26, false], tournee: [18, false], passer: [27, false] });
+A('nivia', 'Glace', 'Magie', { normale: [16, true], elem: [24, false], aoe: [30, false], cueillir: [26, false], redoux: [30, false] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };
