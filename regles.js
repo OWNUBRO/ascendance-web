@@ -649,7 +649,7 @@ function recalculer(p, cle, k) { // rend l'ancien bonus, pose le nouveau (en %)
 const partout = v => ({ atk: v, def: v, vit: v, pvMax: v });
 // part des PV. Aurelle : par rapport a ses PV max avec le bonus complet, car les siens baissent avec ses PV
 export const partPV = p => p.passif.t === 'grace' ? Math.min(1, p.pv / ((p.pvMax - (p.bonus.grace?.pvMax || 0)) * (1 + p.passif.v))) : p.pv / p.pvMax;
-function gracier(p, part = partPV(p)) { const v = Math.pow(part, 1.5) * 100 * p.passif.v; recalculer(p, 'grace', partout(v)); return v; }
+function gracier(p, part = partPV(p)) { const v = Math.pow(part, 1.5) * 100 * p.passif.v; recalculer(p, 'grace', { ...partout(v), vit: 0 }); return v; /* la Vitesse reste celle de base */ }
 function humeurs(e, p, ev) {
   const q = p.passif; let v;
   if (q.t === 'bobine') { v = e.sol && e.sol !== p.el ? 3 * q.v : 0; recalculer(p, 'bobine', partout(v)); if (v) ev.push({ t: 'passif', id: p.id, quoi: 'bobine' }); }
