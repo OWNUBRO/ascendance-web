@@ -1,7 +1,7 @@
 // Le profil du joueur : gemmes, tickets, persos, niveaux, missions, Chateau (ProfilJoueurSubsystem.cpp + ContenuDefinitions.cpp du PC).
 // Garde dans le navigateur, et sur le serveur si le joueur a un compte (compte.js). La sauvegarde existe en deux copies : si l'une est abimee, l'autre sert.
 import { etage, flux } from './chateau.js'; import * as X from './expedition.js';
-export const COUT = 150, NIVMAX = 50, DOUBMAX = 5, PITY = 80, VEDETTES = ['Calixte', 'Thalia', 'Anton', 'Cassandre', 'Nivia', 'Jett'] /* les six SSR de la banniere Selection, a changer avec FIN_PATCH */, FIN_PATCH = new Date(2027, 0, 16), LIMITE = 'Joker', FIN_LIMITE = new Date(2027, 0, 22), RUNS = 2; // LIMITE : ce perso ne s'obtient que dans sa banniere, jusqu'a FIN_LIMITE
+export const COUT = 150, NIVMAX = 50, DOUBMAX = 5, PITY = 80, NBVED = 6 /* le joueur choisit ses six SSR de la banniere Selection */, LIMITE = 'Joker', FIN_LIMITE = new Date(2027, 0, 22), RUNS = 2; // LIMITE : ce perso ne s'obtient que dans sa banniere, jusqu'a FIN_LIMITE
 const PITYS = { standard: 'pity', selection: 'pityVed', limite: 'pityLim' }, RANG = { R: 0, SR: 1, SSR: 2 }, RENDU = { R: 30, SR: 75, SSR: 150 }, JOUR = 864e5;
 export const expPour = l => 100 + 25 * (l - 1);
 export const bonusNiv = l => Math.max(0, l - 1), bonusPV = l => Math.floor(Math.max(0, l - 1) * 3 / 5), bonusDef = l => Math.floor(Math.max(0, l - 1) * 2 / 5);
@@ -16,7 +16,7 @@ const A = [['A_Persos10', 'Obtiens 10 persos', '', 10, 300, 0, nbPersos], ['A_Pe
 const TABLE = { jour: J, semaine: S, succes: A };
 const jourDe = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, lundi = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
 const graine = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-const NEUF = { v: 1, compte: '', quand: 0, pseudo: '', cree: false, gemmes: 0, tickets: 0, persos: {}, equipe: [], pity: 0, pityVed: 0, garantie: false, pityLim: 0, garLim: false, vedette: '', offerte: false, historique: [], invocations: 0, compteurs: {}, qJour: [], dJour: '', bonusJour: false, qSem: [], dSem: '', succes: [], vicJour: 0, dVic: '', victoires: 0, defaites: 0, etageMax: 0, etoiles: [], choix: '', propositions: [], cadeau: '', tuto: false, pas: 0, exp: null, runs: 0, dRuns: '', runPct: 100, expGagnees: 0, meilleurActe: 0 };
+const NEUF = { v: 1, compte: '', quand: 0, pseudo: '', cree: false, gemmes: 0, tickets: 0, persos: {}, equipe: [], pity: 0, pityVed: 0, garantie: false, pityLim: 0, garLim: false, vedettes: [], offerte: false, historique: [], invocations: 0, compteurs: {}, qJour: [], dJour: '', bonusJour: false, qSem: [], dSem: '', succes: [], vicJour: 0, dVic: '', victoires: 0, defaites: 0, etageMax: 0, etoiles: [], choix: '', propositions: [], cadeau: '', tuto: false, pas: 0, exp: null, runs: 0, dRuns: '', runPct: 100, expGagnees: 0, meilleurActe: 0 };
 
 export function creerProfil(D, stock = globalThis.localStorage, alea = Math.random, horloge = () => new Date()) {
   const lire = k => { try { const x = JSON.parse(stock.getItem(k)); return x && x.v && x.persos ? x : null; } catch { return null; } };
@@ -41,10 +41,10 @@ export function creerProfil(D, stock = globalThis.localStorage, alea = Math.rand
     nivMoyen: () => Math.floor(p.equipe.reduce((s, n) => s + bonusNiv(P.niv(n)), 0) / Math.max(1, p.equipe.length)), // bonus moyen, donne a l'IA
     donnerExp(L, x) { const M = []; for (const n of new Set(L)) { const q = p.persos[n]; if (!q || q.niv >= NIVMAX) continue; const a = q.niv; q.exp += x; while (q.niv < NIVMAX && q.exp >= expPour(q.niv)) q.exp -= expPour(q.niv++); if (q.niv >= NIVMAX) q.exp = 0; if (q.niv > a) M.push(`${D.persos[n].nom} niveau ${q.niv}`); } P.sauver(); return `+${x} EXP pour l'équipe` + (M.length ? '  ·  ' + M.join(', ') + ' !' : ''); },
     // invocations
-    ssr: () => PERMANENTS.filter(n => D.persos[n].rarete === 'SSR'), vedettes: () => VEDETTES, vedette: () => VEDETTES.includes(p.vedette) ? p.vedette : VEDETTES[0], verrouillee: () => VEDETTES.includes(p.vedette),
-    choisirVedette(n) { if (VEDETTES.includes(n)) { p.vedette = n; P.sauver(); } }, pityDe: b => p[PITYS[b]], garantieDe: b => b === 'limite' ? p.garLim : b === 'selection' && p.garantie, limiteOuverte: () => horloge() < FIN_LIMITE,
+    ssr: () => PERMANENTS.filter(n => D.persos[n].rarete === 'SSR'), vedettes: () => p.vedettes.filter(n => P.ssr().includes(n)), vedette: () => P.vedettes()[0] || 'Akatsuki', verrouillee: () => P.vedettes().length === NBVED,
+    choisirVedettes(L) { const V = [...new Set(L)].filter(n => P.ssr().includes(n)); if (V.length === NBVED) { p.vedettes = V; P.sauver(); } }, pityDe: b => p[PITYS[b]], garantieDe: b => b === 'limite' ? p.garLim : b === 'selection' && p.garantie, limiteOuverte: () => horloge() < FIN_LIMITE,
     cout: nb => Math.max(0, nb - p.tickets) * COUT, manque: nb => p.gemmes < P.cout(nb) ? `Il te manque ${P.cout(nb) - p.gemmes} gemmes` : '',
-    invoquer(nb, b) { if (P.manque(nb) || b === 'limite' && !P.limiteOuverte()) return []; p.gemmes -= P.cout(nb); p.tickets -= Math.min(nb, p.tickets); return tirer(nb, b); },
+    invoquer(nb, b) { if (P.manque(nb) || b === 'selection' && !P.verrouillee() || b === 'limite' && !P.limiteOuverte()) return []; p.gemmes -= P.cout(nb); p.tickets -= Math.min(nb, p.tickets); return tirer(nb, b); },
     offerte() { if (p.offerte) return []; p.offerte = true; return tirer(10, 'standard'); },
     // recompenses
     signaler(ev, n = 1) { P.renouveler(); if (n <= 0) return; p.compteurs[ev] = (p.compteurs[ev] || 0) + n; for (const [Q, T] of [[p.qJour, J], [p.qSem, S]]) for (const q of Q) { const d = T.find(x => x[0] === q.id); if (d && d[2] === ev) q.n = Math.min(d[3], q.n + n); } },
@@ -83,10 +83,10 @@ export function creerProfil(D, stock = globalThis.localStorage, alea = Math.rand
   function crediter(avant, finie) { const x = p.exp; p.gemmes += Math.floor(Math.max(0, x.gemmes - avant) * p.runPct / 100); p.meilleurActe = Math.max(p.meilleurActe, x.acte + 1); if (!finie && x.etape === 'fin' && x.gagne) { if (!p.expGagnees) { p.gemmes += X.PREMIERE; x.msg += `  Première expédition réussie : +${X.PREMIERE} gemmes bonus !`; } p.expGagnees++; P.signaler('expedition'); } P.sauver(); }
   function donner(n) { const q = p.persos[n], r = { n, rarete: D.persos[n].rarete, neuf: !q, dup: 0, rendu: 0 }; if (!q) p.persos[n] = { niv: 1, exp: 0, dup: 0 }; else if (q.dup < DOUBMAX) r.dup = ++q.dup; else { r.dup = DOUBMAX; r.rendu = RENDU[r.rarete]; p.gemmes += r.rendu; } return r; }
   function tirer(nb, b) {
-    const v = b === 'limite' ? LIMITE : b === 'selection' ? P.vedette() : '', gar = b === 'limite' ? 'garLim' : 'garantie', k = PITYS[b], T = [0, 1, 2].map(i => PERMANENTS.filter(n => RANG[D.persos[n].rarete] === i)), R = []; let sr = false;
+    const V = b === 'limite' ? [LIMITE] : b === 'selection' ? P.vedettes() : [], gar = b === 'limite' ? 'garLim' : 'garantie', k = PITYS[b], T = [0, 1, 2].map(i => PERMANENTS.filter(n => RANG[D.persos[n].rarete] === i)), R = []; let sr = false;
     for (let i = 0; i < nb; i++) {
       const s = tauxSSR(p[k]), jet = alea() * 100, force = nb >= 10 && i === nb - 1 && !sr; p[k]++; const g = jet < s ? 2 : force || jet < s + 17 ? 1 : 0; if (g === 2) p[k] = 0; sr ||= g > 0;
-      let n = T[g][de(T[g].length)], ved = false; if (v && g === 2) { ved = p[gar] || alea() < .5; if (ved) n = v; else { const L = T[2].filter(x => x !== v); n = L[de(L.length)]; } p[gar] = !ved; }
+      let n = T[g][de(T[g].length)], ved = false; if (V.length && g === 2) { ved = p[gar] || alea() < .5; if (ved) n = V[de(V.length)]; else { const L = T[2].filter(x => !V.includes(x)); n = L[de(L.length)]; } p[gar] = !ved; }
       const r = { ...donner(n), vedette: ved }; R.push(r); p.historique.push({ n, niv: P.niv(n), dup: r.neuf ? 0 : r.dup }); }
     p.invocations += nb; p.historique = p.historique.slice(-50); P.signaler('invocation', nb); P.sauver(); return R;
   }
