@@ -3,7 +3,7 @@ import { LAMES, ATELIER, AURAS } from './partitions.js';
 import { EMat, EVol, V, Arc, Al, Haut, fois, plus, Pal } from './outils_fx.js';
 const { Or, Blanc, Eau, Feu, Foudre, Glace, Jade, Rouge, Rose, Ombre, Cendre, Acier } = EMat, { Face, Debout, Roue, Tournoie, Fleche } = EVol;
 const arme = (bas, haut, os = 'Arme_R_0') => [os, [0, bas, 0], [0, haut, 0]];
-Object.assign(LAMES, { anton: [arme(-84, -136)], colombe: [], calixte: [arme(-52, -63)], thalia: [arme(-78, -110)], celsia: [], nivia: [], alienor: [arme(-20, -92)], cassandre: [], lian: [], sigrid: [arme(-78, -126)], nadja: [arme(-8, -40), arme(-8, -40, 'Arme_L_0')], ondine: [arme(-14, -60)], bjorn: [], jett: [arme(-16, -84)] });
+Object.assign(LAMES, { anton: [arme(-84, -136)], colombe: [], calixte: [arme(-52, -63)], thalia: [arme(-78, -110)], celsia: [], nivia: [], alienor: [arme(-88, -108)], cassandre: [], lian: [], sigrid: [arme(-78, -126)], nadja: [arme(-8, -44), arme(-8, -36, 'Arme_L_0')], ondine: [arme(-14, -60)], bjorn: [], jett: [arme(-16, -84)] });
 Object.assign(AURAS, { anton: { G: 9, C1: 'Foudre', C2: 'Or' }, colombe: { G: 12, C1: 'Glace', C2: 'Rose' }, calixte: { G: 10, C1: 'Feu', C2: 'Or' }, thalia: { G: 10, C1: 'Eau', C2: 'Blanc' }, celsia: { G: 10, C1: 'Feu', C2: 'Jade' }, nivia: { G: 12, C1: 'Glace', C2: 'Rose' }, alienor: { G: 26, C1: 'Or', C2: 'Feu' }, cassandre: { G: 24, C1: 'Glace', C2: 'Or' }, lian: { G: 10, C1: 'Eau', C2: 'Jade' }, sigrid: { G: 12, C1: 'Glace', C2: 'Acier' }, nadja: { G: 1, C1: 'Foudre', C2: 'Or' }, ondine: { G: 26, C1: 'Eau', C2: 'Rose' }, bjorn: { G: 12, C1: 'Glace', C2: 'Blanc' }, jett: { G: 9, C1: 'Foudre', C2: 'Rouge' } });
 /* image de l'impact et contact : les memes que dans l'animation (anim_impacts.json) */
 const A = (nom, E, Arme, Coups) => ATELIER[nom] = { E, Arme, Coups };
@@ -16,6 +16,8 @@ A('lian', 'Eau', 'Poings', { normale: [13, true], elem: [23, false], aoe: [33, f
 A('colombe', 'Glace', 'Magie', { normale: [16, true], elem: [24, false], aoe: [33, false], ficelles: [21, false], filrouge: [18, false] });
 A('celsia', 'Feu', 'Magie', { normale: [15, true], elem: [21, false], aoe: [29, false], lancer: [28, false], boire: [45, false] });
 A('thalia', 'Eau', 'Lourde', { normale: [14, true], elem: [23, true], aoe: [32, true], maree: [25, false], raz: [31, false] });
+A('nadja', 'Foudre', 'Double', { normale: [14, true], elem: [20, true], aoe: [29, false], troc: [28, false], racket: [16, true] });
+A('alienor', 'Feu', 'Lame', { normale: [16, true], elem: [21, false], aoe: [28, false], couronner: [34, false], volontes: [32, false] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };

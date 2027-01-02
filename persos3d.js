@@ -98,6 +98,7 @@ void main(){
   #if TROUS
   if (t.a < .45) discard;
   #endif
+  if (vG.z < 0. && !gl_FrontFacing) discard;
   if (uFondu < 1. && bh(floor(gl_FragCoord.xyz)) > uFondu) discard;
   vec3 Cam = normalize(-vP), N = normalize(vN); if (dot(N,Cam) < 0.) N = -N;
   vec3 L = normalize(vec3(-.46,.67,.59)); float l = sat(dot(N,L))*.95;
@@ -137,12 +138,13 @@ function fusionner(gltf, M) {
   const plat = (a, F, t, defaut) => { const r = new F(a.count * t); for (let i = 0; i < a.count; i++) for (let k = 0; k < t; k++) r[i * t + k] = k < a.itemSize ? a.getComponent(i, k) : defaut; return new T.BufferAttribute(r, t); };
   const piece = o => { const g = new T.BufferGeometry(), A = o.geometry.attributes, c = A.position.count, m = o.material.map, nom = o.material.name;
     for (const [a, F, t] of [['position', Float32Array, 3], ['normal', Float32Array, 3], ['uv', Float32Array, 2], ['skinIndex', Uint16Array, 4], ['skinWeight', Float32Array, 4]]) g.setAttribute(a, plat(A[a], F, t, 0));
-    g.setAttribute('vc', A.color ? plat(A.color, Float32Array, 4, 1) : new T.BufferAttribute(new Float32Array(c * 4), 4)); const f = new Float32Array(c * 4), v = [cartes.indexOf(m), genre(nom), /^M_Lueur/.test(nom) ? 2.2 : 1, palette(m) ? 1 : 0]; for (let i = 0; i < c; i++) f.set(v, i * 4); g.setAttribute('ag', new T.BufferAttribute(f, 4));
+    g.setAttribute('vc', A.color ? plat(A.color, Float32Array, 4, 1) : new T.BufferAttribute(new Float32Array(c * 4), 4)); const f = new Float32Array(c * 4), v = [cartes.indexOf(m), genre(nom), /^M_Lueur/.test(nom) ? 2.2 : DOUBLURE.test(nom) ? -1 : 1, palette(m) ? 1 : 0]; for (let i = 0; i < c; i++) f.set(v, i * 4); g.setAttribute('ag', new T.BufferAttribute(f, 4));
     if (o.morphTargetDictionary) { g.morphAttributes.position = o.geometry.morphAttributes.position.map(a => plat(a, Float32Array, 3)); g.morphTargetsRelative = o.geometry.morphTargetsRelative; } g.setIndex([...o.geometry.index.array]); return g; };
   const face = M.filter(o => o.morphTargetDictionary).map(o => [Math.max(0, ORDRE.findIndex(x => o.material.name.includes(x))), o]).sort((a, b) => a[0] - b[0]).map(([k, o]) => { const g = piece(o); g.setAttribute('rang', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(k), 1)); return g; });
   const corps = M.filter(o => !o.morphTargetDictionary), L = [corps.filter(o => !o.material.transparent), corps.filter(o => o.material.transparent)].map(l => l.length ? souder(mergeGeometries(l.map(piece))) : null);
   return gltf.fusion = { carte, plein: L[0], troue: L[1], visage: face.length ? mergeGeometries(face) : null, mines: M.find(o => o.morphTargetDictionary)?.morphTargetDictionary };
 }
+const DOUBLURE = /^Tissu_(manteau_xd|manteau_dd|traine_d|ciel_d|blouse_d|jupe_wd|eau_d|cape_id|vague_d)/; /* dessinee seulement vue de l'interieur, sinon elle traverse le tissu du dessus */
 const palette = m => /Palette/.test(m?.name || '');
 const cache = {};
 export const reglage = { suffixe: '' }; // '_l' : modeles legers pour telephone
