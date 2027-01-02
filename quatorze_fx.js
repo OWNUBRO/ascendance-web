@@ -13,6 +13,7 @@ A('sigrid', 'Glace', 'Lourde', { normale: [18, true], elem: [26, true], aoe: [36
 A('bjorn', 'Glace', 'Griffes', { normale: [16, true], elem: [18, true], aoe: [29, false], hiberner: [34, false], taniere: [17, false] });
 A('calixte', 'Feu', 'Arc', { normale: [16, false], elem: [26, false], aoe: [25, false], tourner: [36, false], vider: [40, false] });
 A('lian', 'Eau', 'Poings', { normale: [13, true], elem: [23, false], aoe: [33, false], paume: [16, true], balayage: [16, true] });
+A('colombe', 'Glace', 'Magie', { normale: [16, true], elem: [24, false], aoe: [33, false], ficelles: [21, false], filrouge: [18, false] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };
@@ -77,7 +78,7 @@ const SORTS = {
   tournee: (e, I) => { const s = e.P(0, 0, 0); e.A(8, () => e.Sceau(s, 1.4, I + 10, Or)); e.A(I, () => { e.Vol('jeton', Or, Debout, .8, 8, 20, () => e.P(0, .1, 2.7), Foudre); e.Onde(s, 3.4, Or, 20); e.Gerbe('goutte', Or, Face, 14, .18, e.P(0, .2, 1.5), 1.6, 34, Blanc); e.Eclair(e.P(0, .3, 1.5), .8, Or); e.Camera(.04); }); },
   passer: (e, I) => { e.A(I - 9, () => e.Vol('carte', Cendre, Tournoie, .6, 9, 0, Arc(e.P(0, .5, 1.3), e.H(0), fois(Haut, .15)), Or)); e.A(I, () => { tape(e, 0, .9, Or); e.Gerbe('jeton', Or, Tournoie, 9, .18, e.H(0), 1.2, 30); e.Gerbe('rocher', Cendre, Tournoie, 6, .15, e.H(0), 1, 24); }); },
   ficelles: (e, I) => { e.A(6, () => e.Ronde('plume', Blanc, Tournoie, 6, .18, e.P(0, 0, 1.3), .9, I - 4, 1.4, .5, Glace)); e.A(I - 6, () => { fils(e, 0, 22, Glace); e.Sceau(e.Ci(0), 1.1, 26, Glace); }); },
-  filRouge: (e, I) => { e.A(I - 10, () => e.Foudre(e.P(.1, .4, 1.4), e.H(0), 12, .12, Rouge)); e.A(I, () => { tape(e, 0, .7, Glace); e.Liens(0, Rouge, 30); e.Gerbe('petale', Rouge, Tournoie, 7, .15, e.H(0), 1, 28, Rose); }); },
+  filRouge: (e, I) => { e.A(I - 1, () => e.Foudre(e.P(.1, .4, 1.4), e.H(0), 12, .12, Rouge)); e.A(I, () => { tape(e, 0, .7, Glace); e.Liens(0, Rouge, 30); e.Gerbe('petale', Rouge, Tournoie, 7, .15, e.H(0), 1, 28, Rose); }); },
   tourner: (e, I) => { e.A(4, () => e.Vol('rouage', Or, Roue, .55, 6, I + 4, () => e.P(0, .35, 1.9), Feu)); e.A(I, () => { const p = e.P(0, .35, 1.9); e.Eclair(p, .7, Or); e.Braises(p, 24, 1.8, Or, .9, 28); e.Onde(e.P(0, 0, 0), 1.5, Feu); }); },
   vider: (e, I) => { for (let k = 0; k < 6; k++) e.A(I + k * 3, () => { balleVole(e, 0, k === 5 ? Rouge : k % 2 ? Or : Feu, k === 5 ? 1.5 : .85); e.Camera(k === 5 ? .09 : .03); }); e.A(I + 16, () => { e.Bouffee(e.H(0), 1, Feu); e.Gerbe('jeton', Or, Tournoie, 6, .11, e.P(.2, .2, 1.1), .8, 30, Blanc); }); },
   maree: (e, I) => { e.A(I - 10, () => e.Ronde('goutte', Eau, Face, 12, .2, e.Ci(0), 1.1, 16, -1.5, .5, Blanc)); e.A(I, () => { const c = e.Ci(0); e.Sceau(c, 1.3, 30, Eau); e.Onde(c, 2, Eau, 20); e.Envol('goutte', Eau, Face, 12, .18, e.H(0), e.P(0, .1, .3), 20, .5, Blanc); e.Secoue(0, .2); }); },
