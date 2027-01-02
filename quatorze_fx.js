@@ -12,6 +12,7 @@ A('anton', 'Foudre', 'Lourde', { normale: [17, true], elem: [19, true], aoe: [26
 A('sigrid', 'Glace', 'Lourde', { normale: [18, true], elem: [26, true], aoe: [36, false], muraille: [20, false], eclats: [21, false] });
 A('bjorn', 'Glace', 'Griffes', { normale: [16, true], elem: [18, true], aoe: [29, false], hiberner: [34, false], taniere: [17, false] });
 A('calixte', 'Feu', 'Arc', { normale: [16, false], elem: [26, false], aoe: [25, false], tourner: [36, false], vider: [40, false] });
+A('lian', 'Eau', 'Poings', { normale: [13, true], elem: [23, false], aoe: [33, false], paume: [16, true], balayage: [16, true] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };
