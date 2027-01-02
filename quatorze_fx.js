@@ -18,6 +18,7 @@ A('celsia', 'Feu', 'Magie', { normale: [15, true], elem: [21, false], aoe: [29, 
 A('thalia', 'Eau', 'Lourde', { normale: [14, true], elem: [23, true], aoe: [32, true], maree: [25, false], raz: [31, false] });
 A('nadja', 'Foudre', 'Double', { normale: [14, true], elem: [20, true], aoe: [29, false], troc: [28, false], racket: [16, true] });
 A('alienor', 'Feu', 'Lame', { normale: [16, true], elem: [21, false], aoe: [28, false], couronner: [34, false], volontes: [32, false] });
+A('cassandre', 'Glace', 'Magie', { normale: [16, false], elem: [25, false], aoe: [33, false], prophetie: [36, false], malheur: [32, false] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };
