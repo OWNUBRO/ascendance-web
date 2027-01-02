@@ -7,7 +7,7 @@ const NOMBOSS = ['prisme', 'horloger', 'sorciere', 'colosse', 'jumeaux', 'marion
 export const niveauConseille = n => { for (let i = 1; i < COURBE.length; i++) { const [a, x] = COURBE[i - 1], [b, y] = COURBE[i]; if (n <= b) return Math.round(x + (y - x) * (n - a) / (b - a)); } return 50; };
 export const doublonsConseilles = n => n <= 40 ? 0 : n >= NB ? 5 : 2 + Math.floor((n - 41) / 3);
 export const flux = graine => { let g = graine >>> 0; const F = new Float32Array(1), I = new Uint32Array(F.buffer); const f = () => { g = (Math.imul(g, 196314165) + 907633515) >>> 0; I[0] = 0x3F800000 | (g >>> 9); return F[0] - 1; }, de = n => Math.trunc(f() * n); de.f = f; return de; }; // FRandomStream d'Unreal : le meme tirage
-const lus = {}, WEB = ['Joker', 'Zahir', 'Ottilie', 'Acheron', 'Nyx'];
+const lus = {}, WEB = ['Joker', 'Zahir', 'Ottilie', 'Acheron', 'Nyx', 'Anton', 'Colombe', 'Calixte', 'Thalia', 'Celsia', 'Nivia', 'Alienor', 'Cassandre', 'Lian', 'Sigrid', 'Nadja', 'Ondine', 'Bjorn', 'Jett'];
 export function etage(N, D) {
   if (lus[N]) return lus[N];
   const de = flux(N * 7919 + 17), boss = N % ECART === 0 ? NOMBOSS[N / ECART - 1] : '', force = FORCE[N - 1], niveau = niveauConseille(N), rar = n => D.persos[n].rarete;

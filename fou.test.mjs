@@ -1,6 +1,6 @@
 // node fou.test.mjs [graine] : combats au hasard complet, toutes les verifications a chaque coup (etats bizarres que l'IA n'atteint jamais).
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import * as G from './regles.js';
-const D = JSON.parse(fs.readFileSync(new URL('./data.json', import.meta.url))), N = Object.keys(D.persos); let h = +(process.argv[2] || 1); const al = n => { h = (h * 1103515245 + 12345) & 0x7fffffff; return (h >> 8) % n; };
+const D = JSON.parse(fs.readFileSync(new URL('./data.json', import.meta.url))), N = Object.keys(D.persos); for (let i = 0; i < 2; i++) N.push(...D.ordre.slice(-14)); /* les derniers arrives sortent plus souvent */ let h = +(process.argv[2] || 1); const al = n => { h = (h * 1103515245 + 12345) & 0x7fffffff; return (h >> 8) % n; };
 const vus = new Set(), t0 = performance.now(); let nb = 0, coups = 0, max = 0;
 while (performance.now() - t0 < 20000) {
   const eq = [0, 1].map(() => Array.from({ length: 1 + al(4) }, () => N[al(N.length)])), e = G.creer(D, eq, al(1e9)), base = e.persos.map(p => ['atk', 'def', 'vit', 'pvMax'].map(k => p[k] - (p.bonus.grace?.[k] || 0) - (k === 'vit' && e.dist?.d[p.id] || 0))); G.suivant(e); nb++;
@@ -13,6 +13,6 @@ while (performance.now() - t0 < 20000) {
     coups++; max = Math.max(max, e.tour); assert.ok(e.tour < 900, 'combat sans fin ' + JSON.stringify(eq));
   }
   // une fois tous les effets de duree retires, les stats reviennent a la valeur de depart (hors croissances permanentes)
-  e.persos.forEach((q, i) => { if (['croissance', 'sceau', 'coriace', 'debutFort', 'rancoeur', 'peage'].includes(q.passif.t) || q.boost || q.meute || e.persos.some(m => m.meneur && m.camp === q.camp) || e.persos.some(m => m.meute && m.meute.eq[q.id])) return; let [a, , v] = [q.atk, q.def, q.vit]; for (const b of q.buffs) if (b.stat === 'atk') a -= b.n; else if (b.stat === 'vit') v -= b.n; if (q.combo) { a -= q.combo.atk; v -= q.combo.vit; } for (const k of Object.values(q.bonus)) if (k) { a -= k.atk; v -= k.vit; } if (q.pacte) a -= q.pacte.atk; if (e.dist?.d[q.id]) v -= e.dist.d[q.id]; assert.equal(a, base[i][0], 'attaque derivee ' + q.nom); assert.equal(v, base[i][2], 'vitesse derivee ' + q.nom); });
+  e.persos.forEach((q, i) => { if (['croissance', 'sceau', 'coriace', 'debutFort', 'rancoeur', 'peage'].includes(q.passif.t) || q.boost || q.meute || e.persos.some(m => m.legue && m.camp === q.camp) || e.persos.some(m => m.meneur && m.camp === q.camp) || e.persos.some(m => m.meute && m.meute.eq[q.id])) return; let [a, , v] = [q.atk, q.def, q.vit]; for (const b of q.buffs) if (b.stat === 'atk') a -= b.n; else if (b.stat === 'vit') v -= b.n; if (q.combo) { a -= q.combo.atk; v -= q.combo.vit; } for (const k of Object.values(q.bonus)) if (k) { a -= k.atk; v -= k.vit; } if (q.pacte) a -= q.pacte.atk; if (e.dist?.d[q.id]) v -= e.dist.d[q.id]; assert.equal(a, base[i][0], 'attaque derivee ' + q.nom); assert.equal(v, base[i][2], 'vitesse derivee ' + q.nom); });
 }
 console.log('ok', nb, 'combats', coups, 'coups, le plus long', max, 'tours ;', [...vus].sort().join(' '));

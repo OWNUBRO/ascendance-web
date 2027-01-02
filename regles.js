@@ -3,6 +3,7 @@
 // les memes actions obtiennent exactement le meme combat (c'est la base du PvP).
 export const NIVEAU = 50, SEUIL = 100;
 const SOL = { explosion: 0.8, electro: 0.35, aurore: 0.4, gel: 30, vapeur: 0.5, detonation: 1.5 }; // vapeur : part des degats qui passe
+const SOMMEIL = .15; // part des PV que Bjorn recupere a chaque tour d'hibernation
 const PROLONGATION = { debut: 60, bonus: 5 };
 const R = Math.round;
 
@@ -37,7 +38,7 @@ const AUTRES = { bobine: [12], grace: [50, 18, 6], abois: [80, 200], instable: [
 function texteBooste(q, o, k) {
   const suit = [q.v, q.equipe, q.reduc, ...(AUTRES[q.t] || [])], ecrit = x => String(Math.round(x * 10) / 10).replace('.', ','); let inflige = q.t === 'vaBanque';
   const t = q.desc.replace(/\d+(?= %)/g, (m, i) => { if (/(perd|subit \+) ?$/.test(q.desc.slice(0, i))) return m; if (inflige) { inflige = false; return ecrit((o.inflige - 1) * 100); } return suit.includes(+m) ? ecrit(q.t === 'regeneration' ? o.v : m * k) : m; });
-  const mots = { premierSang: ['2 fois', ecrit(1 + o.v / 100) + ' fois'], decisif: ['de la cible :', `de la cible et inflige +${5 * o.dup} % de dégâts :`], leger: ['deux fois moins d\'effet', `${ecrit(o.v)} % d'effet en moins`], VAPEUR: ['de moitié', `de ${50 + 2 * o.dup} %`], 'CHOC THERMIQUE': ['double les', `multiplie par ${String(CHOC(o.dup)).replace('.', ',')} les`], '': [GAIN + ' $', GAIN * k + ' $'] }[q.reac || q.t];
+  const mots = { premierSang: ['2 fois', ecrit(1 + o.v / 100) + ' fois'], decisif: ['de la cible :', `de la cible et inflige +${5 * o.dup} % de dégâts :`], leger: ['deux fois moins d\'effet', `${ecrit(o.v)} % d'effet en moins`], VAPEUR: ['de moitié', `de ${50 + 2 * o.dup} %`], 'CHOC THERMIQUE': ['double les', `multiplie par ${String(CHOC(o.dup)).replace('.', ',')} les`], augures: ['20 points', ecrit(o.v) + ' points'], '': [GAIN + ' $', GAIN * k + ' $'] }[q.reac || q.t];
   return mots ? t.replace(...mots) : t;
 }
 export const booster = (q, d) => { if (!d) return q; if (q.t === 'endurance' || q.t === 'horloge') return { ...q, dup: d }; /* un plafond plus haut rendrait Brannok plus fragile */ const k = 1 + .1 * d, o = { ...q, dup: d }; if (q.t === 'leger') o.v = 50; for (const x of ['v', 'equipe', 'reduc']) if (typeof o[x] === 'number') o[x] = q.t === 'regeneration' ? R(o[x] * k) : o[x] * k; if (o.inflige > 1) o.inflige = 1 + (o.inflige - 1) * k; if (o.subi < 1) o.subi = Math.max(.05, 1 - (1 - o.subi) * k); if (q.desc) o.desc = texteBooste(q, o, k); return o; };
@@ -46,7 +47,7 @@ export const booster = (q, d) => { if (!d) return q; if (q.t === 'endurance' || 
 // En solo une place est { c: cle, niv: niveau de combat, pv: +% PV, def: +% DEF, dup: doublons, sorts: sorts appris }.
 // etage = { boss, mod, multPV, multAtk, bonus } (chateau.js, expedition.js) : le camp 1 est celui de l'etage
 export function creer(donnees, equipes, graine, etage = null) {
-  const e = { rng: graine | 0, sol: null, brume: [0, 0], fendues: [], tour: 0, actif: -1, fin: -1, main: graine & 1, reagit: false, meca: null, regen: 0, encore: false, dist: null, copie: [null, null], liens: [], reactions: [0, 0], persos: [] };
+  const e = { rng: graine | 0, sol: null, brume: [0, 0], fendues: [], tour: 0, actif: -1, fin: -1, main: graine & 1, reagit: false, meca: null, regen: 0, encore: false, dist: null, copie: [null, null], rouge: null, liens: [], reactions: [0, 0], persos: [] };
   equipes.forEach((eq, c) => eq.forEach(x => {
     const v = typeof x === 'string' ? { c: x } : x, cle = v.c, d = donnees.persos[cle], q = booster(d.passif, v.dup), pv = R(d.pv * (1 + (v.pv || 0) / 100));
     e.persos.push({ id: e.persos.length, cle, nom: d.nom, camp: c, el: d.el, niv: v.niv ?? NIVEAU, pv, pvMax: pv, atk: d.atk, def: R(d.def * (1 + (v.def || 0) / 100)), vit: d.vit, pc: d.pc, pcMax: d.pc,
@@ -56,7 +57,8 @@ export function creer(donnees, equipes, graine, etage = null) {
       surchargePc: 0, joues: 0,
       coups: {}, rencontres: {}, touches: {}, rage: 0, rageTouche: false, rebond: false, immunise: false, combo: null, phase: null,
       absorbe: false, double: false, posture: false, crois: 1, defCum: 1, sceau: 1, argent: 0, gainArgent: 1, prochainX2: false, boost: false, coupsDonnes: 0, meute: null, souffle: false,
-      abri: -1, clone: 0, cloneBrise: false, lame: null, traque: null, charme: false, aube: null, fige: -1, cache: -1, photo: pv });
+      abri: -1, clone: 0, cloneBrise: false, lame: null, traque: null, charme: false, aube: null, fige: -1, cache: -1, photo: pv,
+      ardoise: 0, tournee: false, pantin: -1, balle: 0, elan: 0, fleur: 0, gestes: [], geste: null, fioles: [], heritier: -1, legue: false, socle: null, augure: -1, malheur: -1, bulle: null, dort: 0, taniere: 0, ambi: 0, sifflets: 0, derniere: null });
   }));
   for (const c of [0, 1]) {
     const eq = camp(e, c);
@@ -65,6 +67,7 @@ export function creer(donnees, equipes, graine, etage = null) {
   }
   for (const c of [0, 1]) { const a = camp(e, c).find(p => passif(p, 'aguerri')); if (a) for (const x of camp(e, 1 - c)) x.provoque = { par: a.id, tours: 1 }; }
   if (etage) preparerEtage(e, etage);
+  for (const p of e.persos) if (passif(p, 'testament')) p.socle = { atk: p.atk, def: p.def, vit: p.vit }; // Alienor legue ses stats de depart
   { const z = e.persos.find(p => passif(p, 'envers')); if (z) { e.dist = { tours: z.passif.tours, d: {} }; distordre(e, true); } for (const p of e.persos) p.photo = p.pv; }
   for (const p of e.persos) if (passif(p, 'grace')) { gracier(p, 1); p.pv = p.pvMax; } // Aurelle entre avec son bonus et tous ses PV
   return e;
@@ -82,7 +85,7 @@ export const solVerrouille = e => e.persos.some(p => p.pv > 0 && p.buffs.some(b 
 const sceauContre = (e, p) => e.persos.find(q => q.pv > 0 && q.camp !== p.camp && q.buffs.some(b => b.t === 'verrou')); // le sol scelle ne sert qu'a l'equipe qui l'a scelle
 // Ce que le sort declenche avec le sol : la Fission l'avale, elle ne reagit pas
 const aubeOuNuit = (e, p) => { const el = p.el === 'Glace' ? 'Glace' : 'Feu', autre = el === 'Feu' ? 'Glace' : 'Feu'; return e.sol === el ? [autre, el] : [el, autre]; }; // Crepuscule de Nyx : si le sol a deja son element, elle commence par l'autre, sinon le Choc thermique ne partirait pas
-export const reactionDe = (e, p, s) => { if (s?.eff === 'crepuscule' && !s.el) return sceauContre(e, p) ? '' : reaction(e.sol, aubeOuNuit(e, p)[0]) || 'CHOC THERMIQUE'; if (s?.eff === 'jumeau') s = { ...aRelancer(e, p), el: p.el }; return s?.eff === 'fission' || sceauContre(e, p) ? '' : reaction(e.sol, elSort(p, s)); };
+export const reactionDe = (e, p, s) => { if (s?.eff === 'ficelles') return ''; if (s?.eff === 'lancer') return p.fioles[0] || ''; if (s?.eff === 'crepuscule' && !s.el) return sceauContre(e, p) ? '' : reaction(e.sol, aubeOuNuit(e, p)[0]) || 'CHOC THERMIQUE'; if (s?.eff === 'jumeau') s = { ...aRelancer(e, p), el: p.el }; return s?.eff === 'fission' || sceauContre(e, p) ? '' : reaction(e.sol, elSort(p, s)); };
 function multiplicateur(e, a, c) { // tout ce qui multiplie un coup, sans consommer aucun etat
   let m = (1 + a.niv / 100) * a.mult * c.recu, q;
   if ((q = passif(a, 'exploiteur')) && e.sol === a.el) m *= 1 + q.v / 100;
@@ -90,6 +93,12 @@ function multiplicateur(e, a, c) { // tout ce qui multiplie un coup, sans consom
   if ((q = passif(a, 'premierSang')) && !a.touches[c.id]) m *= 1 + q.v / 100;
   if ((q = passif(a, 'sangFroid')) && a.pv / a.pvMax * 100 < q.seuil) m *= 1 + q.v / 100;
   if (a.prochainX2) m *= 2;
+  if (a.elan) m *= 1 + a.elan / 100; // Calixte vient de tourner le barillet
+  if ((q = passif(a, 'barillet')) && a.balle === 5) m *= 1 + q.v / 100;
+  if ((q = passif(a, 'kata')) && a.gestes.length > 3 && e.actif === a.id) m *= 1 + q.v / 100; // Lian, quatre etoiles
+  if (a.fleur > 2 && (q = equipier(e, a, 'fleurs'))) m *= 1 + q.v / 100; // Nivia
+  if (q = e.persos.find(x => x.camp === a.camp && x.pv > 0 && x.ambi && passif(x, 'ambiance'))) m *= 1 + q.ambi * q.passif.v / 100; // Jett
+  if (c.dort) m /= 2; // Bjorn hiberne
   if (q = passif(a, 'rage')) m *= 1 + a.rage * q.v / 100;
   if (c.abri >= 0) m *= ABRI;
   if (q = passif(c, 'aguerri')) m *= 1 - Math.min((c.rencontres[a.id] || 0) * q.v, q.max) / 100;
@@ -108,12 +117,13 @@ const plafond = (c, d) => passif(c, 'endurance') ? Math.min(d, c.pvMax * c.passi
 const coeur = (a, c, perce) => Math.max(2 * a.atk - (perce ? 0 : c.def), 0.5 * a.atk);
 const forceDecisif = a => perceProchain(a) ? 1 + .05 * (a.passif.dup || 0) : 1;
 const perceProchain = a => !!passif(a, 'decisif') && a.coupsDonnes % 3 === 2; // Hayate : le 3e, le 6e...
-export const estimer = (e, a, c, mult = 1, perce = false) => Math.max(1, plafond(c, coeur(a, c, perce || perceProchain(a)) * mult * forceDecisif(a) * multiplicateur(e, a, c))); // sans hasard
+const perforante = a => !!passif(a, 'barillet') && a.balle === 2; // la 3e balle de Calixte
+export const estimer = (e, a, c, mult = 1, perce = false) => Math.max(1, plafond(c, coeur(a, c, perce || perceProchain(a) || perforante(a)) * mult * forceDecisif(a) * multiplicateur(e, a, c))); // sans hasard
 
 const elan = (e, a) => { const z = e.dist?.d[a.id] > 0 && equipier(e, a, 'envers'); return z ? 1 + z.v / 100 : 1; }; // Zahir : ses allies accelerees par la Distorsion tapent plus fort
 function calculer(e, a, c, mult, perce, ev) {
   if (perceProchain(a)) { perce = true; mult *= forceDecisif(a); ev?.push({ t: 'passif', id: a.id, quoi: 'decisif', sur: c.id }); }
-  if (passif(a, 'decisif')) a.coupsDonnes++;
+  if (passif(a, 'decisif')) a.coupsDonnes++; if (perforante(a)) perce = true;
   let d = coeur(a, c, perce) * entre(e, 0.85, 1.15) * mult * multiplicateur(e, a, c) * elan(e, a);
   if (e.tour > PROLONGATION.debut) d *= 1 + (e.tour - PROLONGATION.debut) * PROLONGATION.bonus / 100;
   const i = e.fendues.indexOf(c.id); if (i >= 0) e.fendues.splice(i, 1);
@@ -129,14 +139,18 @@ function relever(e, c, ev) { // Taran : ses ancetres le relevent, une fois
 }
 const suite = ev => { if (ev.apres) { ev.push(ev.apres); delete ev.apres; } };
 const ABRI = .7; // part des degats que subit celui qui abrite un allie
-const garant = (e, c) => e.persos.find(p => p.abri === c.id && present(p)) || c; // Nereus prend les degats a la place de l'allie qu'il abrite
+const garant = (e, c) => e.persos.find(p => p.abri === c.id && present(p) && !p.bulle) || c; // Nereus prend les degats a la place de l'allie qu'il abrite
 function abrite(e, c, ev) { const g = garant(e, c); if (g !== c && !ev.some(x => x.t === 'abrite' && x.sur === c.id)) ev.push({ t: 'abrite', id: g.id, sur: c.id }); return g; }
 function esquive(e, a, c, ev) { // Kagero : toute l'attaque passe dans le clone, qui explose sur l'attaquant
   if (c.cloneBrise || c.fige >= 0) return true; if (!c.clone) return false;
   const n = R(c.pvMax * c.clone / 100); c.clone = 0; c.cloneBrise = true; ev.push({ t: 'clone', id: c.id, sur: a.id }); infliger(e, a, n, ev, { par: c.id, clone: true }); return true;
 }
 export const lies = (e, c) => { const L = e.liens.find(l => l.ids.includes(c.id)), M = L ? L.ids.map(i => e.persos[i]).filter(present) : []; return M.length > 1 ? M : null; }; // ceux qui partagent ses degats
-function infliger(e, c, d, ev, extra) { // un lien partage le coup a parts egales entre ceux qui restent
+function infliger(e, c, d, ev, extra) { // le Fil rouge de Colombe : l'autre bout prend une part du coup
+  const F = e.rouge, o = F && d > 0 && extra.fil === undefined && c.fige < 0 && !c.bulle && (c.id === F.a || c.id === F.b) ? e.persos[c.id === F.a ? F.b : F.a] : null, n = partager(e, c, d, ev, extra);
+  if (o && present(o)) partager(e, o, Math.max(1, R(d * F.v / 100)), ev, { ...extra, fil: c.id }); return n;
+}
+function partager(e, c, d, ev, extra) { // un lien partage le coup a parts egales entre ceux qui restent
   if (d <= 0 || c.fige >= 0) return 0; c = abrite(e, c, ev);
   const M = lies(e, c); if (!M) return encaisser(e, c, d, ev, extra);
   const part = Math.max(1, R(d / M.length)); let r = 0; for (const m of M) { const n = encaisser(e, m, part, ev, m === c ? extra : { ...extra, lien: c.id }); if (m === c) r = n; } return r;
@@ -144,10 +158,25 @@ function infliger(e, c, d, ev, extra) { // un lien partage le coup a parts egale
 const bas = (e, c) => e.tuto ? Math.min(c.pv, R(c.pvMax / 4)) : 0; // pendant les tours ecrits du tutoriel, personne ne meurt
 const maudit = p => p.buffs.some(b => b.t === 'malediction'); // Vesper : ni soin ni bouclier
 function bloque(p, ev) { if (!maudit(p)) return false; ev.push({ t: 'soinBloque', id: p.id }); return true; }
-function abriter(e, c, n, ev) { if (bloque(c, ev)) return false; c.bouclier += n; c.bouclierTours = dureeBien(e, c, 2); return true; } // un bouclier pose tient 2 tours de son porteur
+function abriter(e, c, n, ev, tours = 2) { if (bloque(c, ev)) return false; const t = dureeBien(e, c, tours); c.bouclierTours = c.bouclier > 0 ? Math.max(c.bouclierTours, t) : t; c.bouclier += n; return true; } // un bouclier pose tient 2 tours de son porteur
+const tremper = (e, c, tours, ev) => { c.buffs = c.buffs.filter(b => b.t !== 'trempe'); c.buffs.push({ t: 'trempe', tours: dureeMal(e, c, tours), mal: true }); ev.push({ t: 'trempe', id: c.id }); };
+function percer(e, c, d, ev, par) { // la bulle d'Ondine prend tout le coup a la place de celui qu'elle enferme. -1 : il n'a pas ete touche
+  const n = Math.max(1, R(d)), b = c.bulle, pv = Math.max(0, b.pv - n), a = e.persos[par], q = passif(e.persos[b.par], 'eclabousse'); c.bulle = pv ? { ...b, pv } : null; ev.push({ t: 'bulleCoup', id: c.id, n, reste: pv, par });
+  if (!pv) { ev.push({ t: 'bulleFin', id: c.id }); if (q && a && vivant(a)) tremper(e, a, q.tours, ev); } return -1;
+}
+function accomplir(e, q, ev, c) { // Cassandre l'avait dit : son equipe accelere
+  const n = passif(q, 'augures')?.v || 0; if (n) for (const p of vivants(e, q.camp)) if (!impassible(p)) p.init = Math.min(SEUIL, p.init + n); ev.push({ t: 'accompli', id: q.id, sur: c.id, n: R(n) });
+}
+function noter(e, c, d, ev) { // Anton : une part du coup va sur son ardoise, et la moitie de ceux de ses allies pendant sa tournee
+  const T = e.persos.find(p => p.tournee && p.camp === c.camp && p !== c && present(p)), q = passif(c, 'ardoise'); if (!T && !q) return d; let r = d;
+  if (T) { T.ardoise += r / 2; r /= 2; ev.push({ t: 'ardoise', id: T.id, n: R(T.ardoise) }); }
+  if (q) { c.ardoise += r * q.v / 100; r *= 1 - q.v / 100; ev.push({ t: 'ardoise', id: c.id, n: R(c.ardoise) }); } return Math.max(1, R(r));
+}
 function encaisser(e, c, d, ev, extra) { // passe par le bouclier
-  if (d <= 0) return 0;
+  if (d <= 0) return 0; if (c.bulle) return percer(e, c, d, ev, extra.par);
   if (c.absorbe) { c.absorbe = false; ev.push({ t: 'absorbe', id: c.id }); soigner(c, d, ev); return 0; }
+  if (c.augure >= 0 && extra.lien === undefined && e.persos[extra.par] && e.persos[extra.par].camp !== c.camp) { const q = e.persos[c.augure]; c.augure = -1; if (vivant(q)) { d = Math.max(1, R(d / 2)); accomplir(e, q, ev, c); } }
+  d = noter(e, c, d, ev);
   const absorbe = Math.min(c.bouclier, d);
   c.bouclier -= absorbe;
   if (c.immunise && c.bouclier <= 0) c.immunise = false;
@@ -158,12 +187,23 @@ function encaisser(e, c, d, ev, extra) { // passe par le bouclier
   return reel;
 }
 function brut(e, c, d, ev, extra) { // reaction : traverse le bouclier
-  c = abrite(e, c, ev); if (c.pv <= 0) return;
+  c = abrite(e, c, ev); if (c.pv <= 0) return; if (c.bulle) return percer(e, c, d, ev, extra.par); d = noter(e, c, d, ev);
   const n = Math.max(1, R(d)); c.pv = Math.max(bas(e, c), c.pv - n); relever(e, c, ev);
   ev.push({ t: 'degats', id: c.id, n, absorbe: 0, pv: c.pv, bouclier: c.bouclier, mort: c.pv <= 0, ...extra }); suite(ev); chasse(e, c, extra.par);
   if (e.meca) mecaDegats(e, c, n, ev, extra);
   souffle(e, c, extra.par, ev);
 }
+function perdre(e, a, n, ev, extra) { // des PV perdus sans attaque : une ardoise a payer, un malheur annonce
+  n = R(n); if (n < 1 || !vivant(a)) return; a.pv = Math.max(0, a.pv - n); relever(e, a, ev); ev.push({ t: 'degats', id: a.id, n, absorbe: 0, pv: a.pv, bouclier: a.bouclier, mort: a.pv <= 0, ...extra }); suite(ev); if (e.meca) mecaDegats(e, a, n, ev, extra);
+}
+function deborder(e, a, c, reste, ev) { // Thalia : ce qui depasse les PV du mort part sur l'ennemi le plus blesse, et ainsi de suite
+  const q = passif(a, 'deborde'); if (!q || vivant(c)) return; reste *= q.v / 100;
+  while (!vivant(c) && reste >= 1) { const x = vivants(e, c.camp).sort((p, q) => p.pv / p.pvMax - q.pv / q.pvMax || p.id - q.id)[0]; if (!x) return; const pv = x.pv; ev.push({ t: 'deborde', id: x.id, de: c.id }); reste = infliger(e, x, R(plafond(x, reste)), ev, { par: a.id, deborde: c.id }) - pv; c = x; }
+}
+function tirer(a, ev) { // Calixte : la balle suivante monte dans le canon
+  a.elan = 0; if (!passif(a, 'barillet')) return; a.balle = (a.balle + 1) % 6; if (a.balle === 5 || a.balle === 2) ev.push({ t: 'passif', id: a.id, quoi: 'barillet', n: a.balle });
+}
+const attacher = (a, c, ev) => { if (!passif(a, 'pantin') || a.camp === c.camp || !vivant(c) || a.pantin === c.id) return; a.pantin = c.id; ev.push({ t: 'passif', id: a.id, quoi: 'pantin', sur: c.id }); }; // Colombe
 const chasse = (e, c, par) => { const a = e.persos[par]; if (a && c.pv <= 0 && passif(a, 'instinct')) a.tue = true; }; // Wolf
 function souffle(e, c, par, ev) { // Kagero : en mourant, il frappe celui qui l'a tue
   const q = passif(c, 'souffle'), a = e.persos[par]; if (!q || c.pv > 0 || c.souffle || !a || a === c || a.pv <= 0) return;
@@ -178,6 +218,11 @@ function grandir(p, stats, champ, v, max) { // bonus permanent qui se cumule, ju
 }
 const TOUT = ['atk', 'def', 'vit', 'pvMax'];
 function apresCoup(e, a, c, ev, d = 0, reel = 0, zone = false) { // reel : ce qui a passe le bouclier
+  if (reel < 0) return; // c'est une bulle qui a tout pris
+  if (c.fleur && d > 0 && !zone && a.camp !== c.camp) { c.fleur--; if (c.fleur === 2) ev.push({ t: 'fleur', id: c.id, n: 2, fane: true }); }
+  if (c.dort && d > 0 && !zone && a !== c && vivant(c)) { // Bjorn : il ne fallait pas le reveiller
+    c.dort = 0; ev.push({ t: 'reveil', id: c.id, sur: a.id }); const o = passif(c, 'ours'); if (o && vivant(a)) { const n = calculer(e, c, a, 1 + o.v / 100, false, ev); infliger(e, a, R(n), ev, { par: c.id, riposte: true }); }
+  }
   c.veng++; for (const m of vivants(e, a.camp)) if (m.focus && m.focus.c === c.id && !m.focus.fait && !m.focus.par.includes(a.id)) { // Selka : deux allies sur la meme proie
     const par = [...m.focus.par, a.id]; m.focus = { ...m.focus, par, fait: par.length >= 2 }; if (par.length >= 2) { const n = R(m.atk * m.passif.v / 100); ev.push({ t: 'passif', id: m.id, quoi: 'focus', sur: c.id }); for (const x of vivants(e, m.camp)) { x.atk += n; x.buffs.push({ t: 'stat', stat: 'atk', n, tours: dureeBien(e, x, 2) }); ev.push({ t: 'stat', id: x.id, stat: 'atk', plus: true }); } }
   }
@@ -200,12 +245,12 @@ const protege = p => p.immunise || p.passif.t === 'sceau';
 const impassible = p => p.passif.t === 'impassible'; // Suiren
 const leger = (e, c) => { const q = equipier(e, c, 'leger'); return q ? 1 - Math.min(100, q.v || 50) / 100 : 1; }; // Lila
 const trempe = p => p.buffs.some(b => b.t === 'trempe'), PAIRES_DE = (nom, el) => Object.keys(PAIRES).find(k => PAIRES[k] === nom).split('+').find(x => x !== el);
-function reagir(e, a, c, ev, s = null) { // un sort du meme element que le sol le vide
-  const el = elSort(a, s); if (!el) return; const avant = e.sol, fission = s?.eff === 'fission', prevue = fission ? '' : reaction(avant, el), sceau = prevue && sceauContre(e, a), nom = sceau ? '' : prevue;
-  const zap = el === 'Foudre' && !fission && (s?.aoe ? vivants(e, 1 - a.camp).find(trempe) : trempe(c) && a.camp !== c.camp && c); // Elizabeth : l'Electrocution part quel que soit le sol
+function reagir(e, a, c, ev, s = null) { // un sort du meme element que le sol le vide. s.fiole : une reaction mise en bouteille par Celsia, le sol ne bouge pas
+  const fiole = s?.fiole, [el1, el2] = fiole ? Object.keys(PAIRES).find(k => PAIRES[k] === fiole).split('+') : [e.sol, elSort(a, s)], el = el2; if (!el) return; const avant = el1, fission = s?.eff === 'fission', prevue = fiole || (fission ? '' : reaction(avant, el)), sceau = !fiole && prevue && sceauContre(e, a), nom = sceau ? '' : prevue;
+  const zap = !fiole && el === 'Foudre' && !fission && (s?.aoe ? vivants(e, 1 - a.camp).find(trempe) : trempe(c) && a.camp !== c.camp && c); // Elizabeth : l'Electrocution part quel que soit le sol
   const nourrir = () => { for (const p of vivants(e, 1 - a.camp)) { const q = passif(p, 'sceau'); if (q && grandir(p, TOUT, 'sceau', q.v, q.max)) ev.push({ t: 'passif', id: p.id, quoi: 'sceau', n: p.sceau, pv: p.pv }); } }; // Sybille
-  if (!solVerrouille(e)) e.sol = fission || avant === el ? null : el;
-  if (e.meca) mecaSol(e, a, c, avant, nom, ev, el);
+  if (!fiole && !solVerrouille(e)) e.sol = fission || avant === el ? null : el;
+  if (e.meca && !(fiole && e.meca.t === 'sorciere')) mecaSol(e, a, c, avant, nom, ev, el);
   if (sceau) { ev.push({ t: 'scelle', id: sceau.id, nom: prevue }); nourrir(); }
   const choc = nom => {
     const brume = e.brume; e.brume = [0, 0]; const base = estimer(e, a, garant(e, c)); e.brume = brume; // la Vapeur ne reduit que le coup, pas la reaction
@@ -214,7 +259,7 @@ function reagir(e, a, c, ev, s = null) { // un sort du meme element que le sol l
     if (b) ev.push({ t: 'passif', id: b.id, quoi: 'boost', nom });
     const q = passif(a, 'combo');
     if (q && !a.combo) { a.combo = { atk: R(a.atk * q.v / 100), vit: R(a.vit * q.v / 100) }; a.atk += a.combo.atk; a.vit += a.combo.vit; ev.push({ t: 'passif', id: a.id, quoi: 'combo' }); }
-    ev.push({ t: 'reaction', nom, avant: PAIRES_DE(nom, el), el, par: a.id, sur: c.id }, { t: 'sol', el: e.sol });
+    ev.push({ t: 'reaction', nom, avant: PAIRES_DE(nom, el), el, par: a.id, sur: c.id }); if (!fiole) ev.push({ t: 'sol', el: e.sol });
     nourrir();
     let dit = false; const subir = (p, f) => { // Edvard prend la reaction de ses allies, a moitie
       if (!vivant(p) || p.cloneBrise || protege(p)) return; const g = vivants(e, p.camp).find(x => x !== p && x.passif.t === 'serment' && !protege(x)); if (!g || p.passif.t === 'serment') return f(p, 1);
@@ -227,8 +272,14 @@ function reagir(e, a, c, ev, s = null) { // un sort du meme element que le sol l
     else if (nom === 'VAPEUR') { e.brume[a.camp] = Math.max(e.brume[a.camp], Math.min(2, coups)); ev.push({ t: 'brume', camp: a.camp, n: e.brume[a.camp] }); }
     else for (const p of vivants(e, a.camp)) soigner(p, R(base * SOL.aurore * k), ev);
     for (const [m, d] of parts) brut(e, m, d, ev, { reac: nom, par: a.id, lien: c.id });
+    for (const p of e.persos) if (vivant(p)) {
+      if (passif(p, 'fioles') && !fiole) { p.fioles = [...p.fioles, nom].slice(-2); ev.push({ t: 'fiole', id: p.id, nom }); }
+      if (!passif(p, 'ambiance')) continue;
+      if (p.camp === a.camp) { if (p.ambi < 5) { p.ambi++; ev.push({ t: 'ambiance', id: p.id, n: p.ambi }); } }
+      else if (p.ambi) { if (++p.sifflets > 1) { p.sifflets = 0; p.ambi--; ev.push({ t: 'ambiance', id: p.id, n: p.ambi, baisse: true }); } else ev.push({ t: 'ambiance', id: p.id, n: p.ambi, fissure: true }); } // deux reactions ennemies font baisser d'un cran
+    }
   };
-  if (nom) choc(nom); else if (avant !== e.sol) ev.push({ t: 'sol', el: e.sol });
+  if (nom) choc(nom); else if (!fiole && avant !== e.sol) ev.push({ t: 'sol', el: e.sol });
   if (zap && nom !== 'ÉLECTROCUTION') { zap.buffs = zap.buffs.filter(b => b.t !== 'trempe'); ev.push({ t: 'zap', id: zap.id }); c = zap; choc('ÉLECTROCUTION'); }
 }
 function soigner(p, n, ev) { const v = Math.min(p.pvMax - p.pv, n); if (v > 0 && !bloque(p, ev)) { p.pv += v; ev.push({ t: 'soin', id: p.id, n: v, pv: p.pv }); } }
@@ -240,21 +291,24 @@ function frapper(e, a, c, s, ev, coups) { // toute l'action est reduite, zone co
 
 // ---------- actions
 export const muet = p => p.buffs.some(b => b.t === 'silence');
-export const cout = (e, p, s) => { const q = equipier(e, p, 'efficacite'); return q ? Math.max(0, R(s.cout * (1 - q.v / 100))) : s.cout; }; // Cyrus
+export const cout = (e, p, s) => { if (passif(p, 'kata')) return 0; const q = equipier(e, p, 'efficacite'); return q ? Math.max(0, R(s.cout * (1 - q.v / 100))) : s.cout; }; // Cyrus
 export const boutique = p => !!p.sorts[0] && p.sorts[0].prix !== undefined; // Joker : ses sorts sont des achats, payes en argent
 export const zoneInterdite = (e, p, s) => !!s.aoe && s.type !== 'buff' && !!p.provoque?.duel && vivant(e.persos[p.provoque.par]); // en duel, pas d'attaque de zone
-export const peutLancer = (e, p, s) => !zoneInterdite(e, p, s) && !(s.eff === 'jumeau' && !aRelancer(e, p)) && !(s.eff === 'fige' && vivants(e, 1 - p.camp).length < 2) && !(s.eff === 'traversee' && !tombes(e, p).length) && !(p.cd[s.id] > 0) && p.argent >= (s.prix || 0) && !muet(p) && p.pc >= cout(e, p, s);
-const tombes = (e, p) => camp(e, p.camp).filter(c => c.pv <= 0 && !c.larve); export const cacheVrai = (e, c) => c.cache >= 0 && present(e.persos[c.cache]); // Acheron : ceux qu'il peut ramener, ceux que sa barque cache
-const ATTAQUES = ['AttaqueElementaireBase', 'AttaqueElementaireBaseAoe'], INCOPIABLES = ['charge', 'surcharge', 'provocation', 'duel', 'traque', 'clone', 'dette', 'dechainement', 'vengeance', 'lameTrempee', 'balance', 'ancetres', 'abordage', 'jumeau', 'crepuscule']; // lies a leur lanceur : Castor ne les relance pas
+const RARES = ['cueillir', 'bis', 'couronner', 'ficelles', 'filRouge'], surBulle = s => !s || s.type !== 'buff' && !s.aoe && s.pui > 0 && s.prix === undefined && !['charge', 'ficelles'].includes(s.eff); // ceux qui n'ont pas toujours une cible ; ce qui peut casser une bulle d'Ondine
+export const peutLancer = (e, p, s) => !zoneInterdite(e, p, s) && !(p.bulle && !viseAllie(s) && !surBulle(s)) && !(RARES.includes(s.eff) && !cibles(e, p, s).length) && !(s.eff === 'passer' && p.ardoise < 1) && !((s.eff === 'lancer' || s.eff === 'boire') && !p.fioles.length) && !(s.eff === 'eclats' && !vivants(e, p.camp).some(q => q.bouclier > 0)) && !(s.eff === 'jumeau' && !aRelancer(e, p)) && !(s.eff === 'fige' && vivants(e, 1 - p.camp).length < 2) && !(s.eff === 'traversee' && !tombes(e, p).length) && !(p.cd[s.id] > 0) && p.argent >= (s.prix || 0) && !muet(p) && p.pc >= cout(e, p, s);
+const tombes = (e, p) => camp(e, p.camp).filter(c => c.pv <= 0 && !c.larve); export const cacheVrai = (e, c) => c.cache >= 0 && present(e.persos[c.cache]), auChaud = (e, c) => e.persos.find(q => q.taniere && q !== c && q.camp === c.camp && present(q) && c.pv / c.pvMax * 100 < q.taniere); // auChaud : la Taniere de Bjorn cache ses allies blesses. Avant : // Acheron : ceux qu'il peut ramener, ceux que sa barque cache
+const ATTAQUES = ['AttaqueElementaireBase', 'AttaqueElementaireBaseAoe'], INCOPIABLES = ['charge', 'surcharge', 'provocation', 'duel', 'traque', 'clone', 'dette', 'dechainement', 'vengeance', 'lameTrempee', 'balance', 'ancetres', 'abordage', 'jumeau', 'crepuscule', 'ficelles', 'filRouge', 'passer', 'eclats', 'vider', 'lancer', 'malheur', 'volontes', 'bulle', 'solo']; // lies a leur lanceur : Castor ne les relance pas
 export const aRelancer = (e, p) => { const q = e.copie[p.camp]; return q && q.par !== p.id ? q.s : null; }; // Gemellite, de Castor
-const SURSOI = ['doubleOuRien', 'buffHasard', 'boostTotal', 'verrou', 'posture', 'distorsion', 'lien', 'rempart', 'reinit']; // le sort touche tout le monde ou soi : rien a viser
+const SURSOI = ['doubleOuRien', 'buffHasard', 'boostTotal', 'verrou', 'posture', 'distorsion', 'lien', 'rempart', 'reinit', 'tournee', 'tourner', 'muraille', 'redoux', 'hiberner', 'taniere']; // le sort touche tout le monde ou soi : rien a viser
 export const viseAllie = s => !!s && s.type === 'buff';
 export function cibles(e, p, s) {
   if (s?.eff === 'traversee') return tombes(e, p);
-  if (viseAllie(s)) return s.aoe || SURSOI.includes(s.eff) ? [p] : vivants(e, p.camp).filter(c => !['celerite', 'abri', 'barque'].includes(s.eff) || c !== p);
+  if (viseAllie(s)) return s.aoe || SURSOI.includes(s.eff) ? [p] : vivants(e, p.camp).filter(c => (!['celerite', 'abri', 'barque', 'couronner', 'bis'].includes(s.eff) || c !== p) && (s.eff !== 'cueillir' || c.fleur) && (s.eff !== 'bis' || c.derniere && !c.bulle && !c.dort && !(c.derniere.s && muet(c))));
+  if (p.bulle) return surBulle(s) ? [p] : []; // enferme, il ne peut frapper que sa bulle
   const v = p.provoque && e.persos[p.provoque.par];
-  if (v && present(v) && !(s && s.aoe)) return [v];
-  const T = vivants(e, 1 - p.camp), V = s && s.aoe ? T : T.filter(c => !cacheVrai(e, c)); return V.length ? V : T;
+  const pantin = s?.eff === 'ficelles' || s?.eff === 'filRouge' ? p.pantin : -2; if (pantin === -1 || pantin >= 0 && !present(e.persos[pantin])) return []; // Colombe n'a pas de marionnette
+  if (v && present(v) && !(s && s.aoe) && s?.eff !== 'ficelles') return v.id === pantin ? [] : [v];
+  const T = vivants(e, 1 - p.camp).filter(c => c.id !== pantin), V = s && s.aoe ? T : T.filter(c => !cacheVrai(e, c) && !auChaud(e, c)), L = V.length ? V : T; return surBulle(s) ? [...L, ...vivants(e, p.camp).filter(c => c.bulle)] : L; // on peut aussi casser la bulle d'un allie
 }
 // Une action = { s: index du sort, -1 attaque simple ou -2 garde, c: id de la cible }
 export function actions(e, p) {
@@ -270,8 +324,9 @@ export function valide(e, x) {
 
 const NOMSTAT = { augmenteAttaque: 'atk', augmenteVitesse: 'vit', baisseAttaque: 'atk', baisseVitesse: 'vit', baisseDefense: 'def' };
 const dureeMal = (e, p, n) => equipier(e, p, 'discipline') ? Math.max(1, n - 1) : n, dureeBien = (e, p, n) => n + (equipier(e, p, 'ancrage') ? 1 : 0); // Vesta, Anselme
-function modifier(e, p, stat, pour, tours, ev) { // hausse ou baisse d'une stat, rendue quand la duree est finie
+export function modifier(e, p, stat, pour, tours, ev) { // hausse ou baisse d'une stat, rendue quand la duree est finie
   const n = R(p[stat] * pour / 100); p[stat] += n; tours = n < 0 ? dureeMal(e, p, tours) : dureeBien(e, p, tours); p.buffs.push({ t: 'stat', stat, n, tours, mal: n < 0 }); ev.push({ t: 'stat', id: p.id, stat, plus: n > 0 });
+  if (n > 0) for (const x of vivants(e, 1 - p.camp)) { const q = passif(x, 'commission'); if (!q) continue; const k = R(x[stat] * pour * q.v / 1e4); x[stat] += k; x.buffs.push({ t: 'stat', stat, n: k, tours }); ev.push({ t: 'passif', id: x.id, quoi: 'commission', sur: p.id, stat }); } // Nadja prend sa part
 }
 function encaisse(p, b, ev) { p.recu *= b.recu; p.buffs.push(b); ev.push({ t: b.recu > 1 ? 'marque' : 'rempart', id: p.id }); } // prend plus ou moins de degats, pour un temps
 function talion(e, a, c, s, ev) { // Azar : le malus repart vers celui qui l'a lance, et il en tire la moitie
@@ -290,15 +345,30 @@ const redouble = a => { const x = a.double; a.double = false; return x ? [1, +x]
 function traquer(e, a, L, ev) { // Scarlet frappe la proie avec ses allies, sans toucher au sol
   for (const m of vivants(e, a.camp)) { const q = m.traque, c = q && e.persos[q.c]; if (!q || m === a || !vivant(c) || !L.includes(c)) continue;
     m.traque = q.nb > 1 ? { ...q, nb: q.nb - 1 } : null; const v = abrite(e, c, ev); if (esquive(e, m, v, ev)) continue; ev.push({ t: 'traqueFrappe', id: m.id, sur: v.id });
-    const d = calculer(e, m, v, q.v / 10, false, ev); apresCoup(e, m, v, ev, d, infliger(e, v, R(d), ev, { par: m.id, traque: true })); }
+    const d = calculer(e, m, v, q.v / 10, false, ev); apresCoup(e, m, v, ev, d, infliger(e, v, R(d), ev, { par: m.id, traque: true })); tirer(m, ev); }
 }
-function renfort(e, a, m, c, pui, ev) { // un autre perso de l'equipe frappe la cible de a, sans toucher au sol. Un mort peut frapper : il ne craint plus rien
+function renfort(e, a, m, c, pui, ev, fils = false) { // un autre perso de l'equipe frappe la cible de a, sans toucher au sol. Un mort peut frapper : il ne craint plus rien
   if (!vivant(c)) return; const v = abrite(e, c, ev); if (esquive(e, vivant(m) ? m : a, v, ev)) return;
-  ev.push({ t: 'renfort', id: m.id, sur: v.id, esprit: !vivant(m) }); const d = calculer(e, m, v, pui / 10, false, ev); apresCoup(e, m, v, ev, d, infliger(e, v, R(d), ev, { par: m.id, renfort: true }));
+  ev.push({ t: 'renfort', id: m.id, sur: v.id, esprit: !vivant(m), fils }); const d = calculer(e, m, v, pui / 10, false, ev); apresCoup(e, m, v, ev, d, infliger(e, v, R(d), ev, { par: m.id, renfort: true })); tirer(m, ev);
 }
+const NON_BIS = [...INCOPIABLES, 'curee', 'raffle'], retenir = (a, s, c) => { a.derniere = s && (s.prix !== undefined || NON_BIS.includes(s.eff)) ? null : { s, c: c.id }; }; // ce que Bis ! peut faire refaire
+function bisser(e, j, m, k, ev) { // Jett : un allie refait sa derniere attaque, avec son Attaque et son passif. Elle touche le sol
+  const s = m.derniere.s, T = vivants(e, 1 - m.camp), c = T.find(q => q.id === m.derniere.c) || T.sort((p, q) => p.pv / p.pvMax - q.pv / q.pvMax || p.id - q.id)[0]; if (!c) return;
+  ev.push({ t: 'bis', id: m.id, sur: c.id, par: j.id, nom: s?.nom || 'Attaque', el: s ? elSort(m, s) || '' : '', zone: !!s?.aoe });
+  if (!s) frapper(e, m, c, null, ev, () => { const v = abrite(e, c, ev); if (esquive(e, m, v, ev)) return; const pv = v.pv, d = calculer(e, m, v, k, false, ev), reel = infliger(e, v, R(d), ev, { par: m.id }); apresCoup(e, m, v, ev, d, reel); deborder(e, m, v, reel - pv, ev); });
+  else { e.reagit = !!reactionDe(e, m, s); frapper(e, m, c, s, ev, () => { for (const t of s.aoe ? vivants(e, c.camp) : [c]) for (const [x, part] of lames(s)) if (vivant(t)) coupDeSort(e, m, t, x, ev, k * part); }); reagir(e, m, c, ev, s); e.reagit = false; }
+  tirer(m, ev);
+}
+const prochain = (e, a) => e.persos[ordre(e, 24).find(i => i !== a.id && e.persos[i].camp === a.camp)] || a; // Nadja : l'allie qui joue le prochain
 function coupDeSort(e, a, vise, s, ev, k = 1) { // k : part du coup (2e coup de la Frenesie, lames de la Double lame)
   let d = 0, c = vise;
-  if (s.pui > 0) {
+  if (s.eff === 'troc' && vivant(c) && !c.bulle) { // Nadja se sert avant de frapper, sinon elle casserait le bouclier
+    const x = prochain(e, a), B = c.buffs.filter(b => b.stat && b.n > 0), M = x === a ? [] : x.buffs.filter(b => b.stat && b.mal), b = maudit(x) ? 0 : c.bouclier;
+    for (const [de, vers, L] of [[c, x, B], [x, c, M]]) { for (const y of L) { retirer(de, y); vers.buffs.push({ ...y }); vers[y.stat] += y.n; } de.buffs = de.buffs.filter(y => !L.includes(y)); }
+    if (b > 0) { x.bouclierTours = Math.max(x.bouclierTours, c.bouclierTours, 1); x.bouclier += b; c.bouclier = 0; c.immunise = false; ev.push({ t: 'bouclierFin', id: c.id }); }
+    if (b > 0 || B.length || M.length) ev.push({ t: 'troc', id: x.id, sur: c.id, bouclier: x.bouclier, pris: R(b), n: B.length, m: M.length });
+  }
+  if (s.pui > 0 && s.eff !== 'ficelles') {
     c = abrite(e, vise, ev); if (esquive(e, a, c, ev)) return;
     let m = s.pui / 10 * k;
     if (s.eff === 'amplificateur' && !e.sol) m *= 1 + 2 * s.v / 100;
@@ -309,12 +379,14 @@ function coupDeSort(e, a, vise, s, ev, k = 1) { // k : part du coup (2e coup de 
     if (s.eff === 'rites') m *= 1 + camp(e, a.camp).filter(p => p.pv <= 0 && !p.larve).length * s.v / 100;
     if (s.eff === 'vengeance') { m *= 1 + a.veng * s.v / 100; a.veng = 0; }
     if (s.eff === 'dechainement') m *= dechaine(a, s);
+    if (s.eff === 'volontes') m *= 1 + (1 - a.pv / a.pvMax) * s.v / 100;
+    if (s.eff === 'solo') m *= 1 + a.ambi * s.v / 100;
     if (s.eff === 'couronne' && a.el === 'Feu') m *= 1 + s.v / 100;
     if (s.eff === 'prise' && !impassible(c)) m *= glace(c, s);
     if (s.gros && perceProchain(a)) m *= 1 + s.v / 100;
     const atk = a.atk; if (s.eff === 'coupRempart') a.atk = a.def; // Garran frappe avec sa Defense
     d = calculer(e, s.eff === 'miroir' ? c : a, c, m, s.perce, ev); a.atk = atk;
-    const reel = infliger(e, c, R(d), ev, { par: a.id }); apresCoup(e, a, c, ev, d, reel, s.aoe);
+    const pv = c.pv, reel = infliger(e, c, R(d), ev, { par: a.id }); apresCoup(e, a, c, ev, d, reel, s.aoe); deborder(e, a, c, reel - pv, ev);
     if (s.eff === 'couronne' && a.el === 'Glace' && vivant(a) && reel > 0) soigner(a, R(reel * s.v / 100), ev);
     if (s.eff === 'morsure' && vivant(a) && reel > 0) soigner(a, R(reel), ev);
     if (s.eff === 'fission' && vivant(c) && e.sol) infliger(e, c, R(d * nbSol(e) * s.v / 100), ev, { par: a.id, fission: true });
@@ -326,7 +398,7 @@ function coupDeSort(e, a, vise, s, ev, k = 1) { // k : part du coup (2e coup de 
   if (s.eff === 'silence') { c.buffs.push({ t: 'silence', tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'silence', id: c.id }); }
   if (s.eff === 'bombe') { c.buffs.push({ t: 'bombe', deg: s.deg, tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'bombe', id: c.id }); }
   if (s.eff === 'contagion') { const L = vivants(e, c.camp).filter(p => p !== c), M = c.buffs.filter(b => b.mal); if (L.length && (M.length || c.provoque)) { const x = L[Math.floor(hasard(e) * L.length)]; for (const b of M) { x.buffs.push({ ...b }); if (b.recu) x.recu *= b.recu; if (b.stat) x[b.stat] += b.n; } if (c.provoque) x.provoque = { ...c.provoque }; ev.push({ t: 'contagion', id: x.id, de: c.id }); } }
-  if (s.eff === 'trempe' && vivant(c)) { c.buffs = c.buffs.filter(b => b.t !== 'trempe'); c.buffs.push({ t: 'trempe', tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'trempe', id: c.id }); }
+  if (s.eff === 'trempe' && vivant(c)) tremper(e, c, s.duree, ev);
   if (s.eff === 'malediction') { c.buffs = c.buffs.filter(b => b.t !== 'malediction'); c.buffs.push({ t: 'malediction', tours: dureeMal(e, c, s.duree), mal: true }); ev.push({ t: 'malediction', id: c.id }); }
   if (s.eff === 'vole' && e.dist && vivant(c) && !impassible(c)) { // Zahir : la jauge va a l'allie le plus pres de jouer
     const x = vivants(e, a.camp).filter(p => p !== a && !impassible(p)).sort((p, q) => q.init - p.init || p.id - q.id)[0], n = Math.min(s.v, Math.max(0, c.init));
@@ -337,6 +409,17 @@ function coupDeSort(e, a, vise, s, ev, k = 1) { // k : part du coup (2e coup de 
     const m = (a.pv / a.pvMax + c.pv / c.pvMax) / 2; ev.push({ t: 'balance', id: a.id, sur: c.id });
     for (const p of [c, a]) { const n = Math.max(1, R(p.pvMax * m)) - p.pv; if (n > 0) soigner(p, n, ev); else if (n < 0) { p.pv += n; ev.push({ t: 'degats', id: p.id, n: -n, absorbe: 0, pv: p.pv, bouclier: p.bouclier, mort: false, par: a.id, balance: true }); } if (passif(p, 'grace')) gracier(p); }
   }
+  if (s.eff === 'maree' && vivant(c)) brut(e, c, c.pv * (c.boss ? 5 : s.v) / 100, ev, { par: a.id }); // un boss a trop de PV pour en perdre 30 %
+  if (s.eff === 'eclats') { // Sigrid : tous les boucliers de l'equipe partent sur la cible
+    let n = 0; for (const q of vivants(e, a.camp)) if (q.bouclier > 0) { n += q.bouclier; q.bouclier = q.bouclierTours = 0; q.immunise = false; ev.push({ t: 'bouclierFin', id: q.id, brise: true }); }
+    const v = abrite(e, c, ev); n = R(Math.min(n, v.pvMax * s.v / 100)); if (n > 0 && !esquive(e, a, v, ev)) apresCoup(e, a, v, ev, n, infliger(e, v, n, ev, { par: a.id, eclats: true }));
+  }
+  if ((s.eff === 'balayage' || s.eff === 'tourbillon') && vivant(c) && !impassible(c)) { const n = s.v * (s.eff === 'tourbillon' && trempe(c) ? 2 : 1) * leger(e, c); c.init -= n; ev.push({ t: 'recule', id: c.id, n: R(n) }); }
+  if (s.eff === 'passer' && vivant(c) && a.ardoise >= 1) { ev.push({ t: 'ardoisePasse', id: c.id, par: a.id, n: R(a.ardoise) }); c.ardoise += a.ardoise; a.ardoise = 0; }
+  if (s.eff === 'ficelles' && e.persos[a.pantin] && present(e.persos[a.pantin])) renfort(e, a, e.persos[a.pantin], c, s.pui, ev, true);
+  if (s.eff === 'filRouge' && vivant(c) && a.pantin >= 0) { e.rouge = { a: a.pantin, b: c.id, par: a.id, v: s.v }; ev.push({ t: 'filRouge', id: a.id, ids: [a.pantin, c.id] }); }
+  if (s.eff === 'racket' && vivant(c)) { const x = prochain(e, a), n = R(c.atk * s.v / 100), tours = dureeBien(e, x, s.duree); modifier(e, c, 'atk', -s.v, s.duree, ev); x.atk += n; x.buffs.push({ t: 'stat', stat: 'atk', n, tours }); ev.push({ t: 'racket', id: x.id, sur: c.id, n }); }
+  if (s.eff === 'malheur' && vivant(c)) { c.malheur = a.id; ev.push({ t: 'malheur', id: c.id, par: a.id }); }
   if (s.eff === 'charme') { c.charme = true; ev.push({ t: 'charme', id: c.id, par: a.id }); }
   if (s.eff === 'duel') { c.provoque = { par: a.id, tours: dureeMal(e, c, s.duree), duel: true }; a.provoque = { par: c.id, tours: s.duree, duel: true }; ev.push({ t: 'duel', id: c.id, par: a.id }); if (passif(a, 'fureur')) { a.coups[c.id] = (a.coups[c.id] || 0) + 1; ev.push({ t: 'passif', id: a.id, quoi: 'fureur', sur: c.id, n: a.coups[c.id] }); } }
   if (s.eff === 'traque' && vivant(c)) { a.traque = { c: c.id, nb: s.nb, v: s.v }; ev.push({ t: 'traque', id: c.id, par: a.id }); }
@@ -369,16 +452,20 @@ function acheter(e, a, s, ev) { // les trois achats sans cible
 
 // Joue l'action x du perso actif. Rend la liste des evenements a montrer, dans l'ordre.
 export function jouer(e, x) {
-  const ev = [], a = e.persos[e.actif], c = e.persos[x.c];
+  const ev = [], a = e.persos[e.actif], c = e.persos[x.c]; a.geste = x.s;
   if (x.s === -2) { a.garde = true; ev.push({ t: 'action', id: a.id, sort: -2 }); return finir(e, a, ev); }
   let s = x.s >= 0 ? a.sorts[x.s] : null;
   ev.push({ t: 'action', id: a.id, sort: x.s, c: c.id });
+  if (c.bulle && c.camp === a.camp && !viseAllie(s)) { // il casse la bulle qui l'enferme, ou celle d'un allie. Le sol ne bouge pas
+    if (s) { a.pc -= cout(e, a, s); if (s.cd > 0) a.cd[s.id] = s.cd; }
+    percer(e, c, Math.max(2 * a.atk - e.persos[c.bulle.par].def, a.atk / 2) * entre(e, 0.85, 1.15) * (s ? s.pui / 10 : 1) * (1 + a.niv / 100) * a.mult, ev, a.id); return finir(e, a, ev, true);
+  }
   if (!s) {
     frapper(e, a, c, null, ev, () => {
-      for (const k of redouble(a)) if (vivant(c) && vivant(a)) { const v = abrite(e, c, ev); if (esquive(e, a, v, ev)) continue; const d = calculer(e, a, v, k, false, ev); apresCoup(e, a, v, ev, d, infliger(e, v, R(d), ev, { par: a.id })); }
+      for (const k of redouble(a)) if (vivant(c) && vivant(a)) { const v = abrite(e, c, ev); if (esquive(e, a, v, ev)) continue; const pv = v.pv, d = calculer(e, a, v, k, false, ev), reel = infliger(e, v, R(d), ev, { par: a.id }); apresCoup(e, a, v, ev, d, reel); deborder(e, a, v, reel - pv, ev); }
       traquer(e, a, [c], ev); argent(a, c, ev);
     });
-    return finir(e, a, ev);
+    retenir(a, null, c); attacher(a, c, ev); return finir(e, a, ev, true);
   }
   const prix = cout(e, a, s); a.pc -= prix;
   if (s.prix !== undefined) { // un achat : l'attaque elementaire et la percante tirent leur puissance, et la premiere son element
@@ -386,10 +473,25 @@ export function jouer(e, x) {
     s = { ...s, pui: s.pmin + Math.floor(hasard(e) * (s.pmax - s.pmin + 1)), ...(s.hasard && { el: CYCLE_EL[Math.floor(hasard(e) * 4)] }) }; ev[0].el = s.el || ''; ev[0].pui = s.pui;
   }
   if (s.eff === 'jumeau') { s = { ...aRelancer(e, a), id: s.id, cd: s.cd, el: a.el }; ev[0].copie = s.nom; } else if (s.type !== 'buff' && s.prix === undefined && !ATTAQUES.includes(s.id) && !INCOPIABLES.includes(s.eff) && !a.sorts.some(x => x.eff === 'jumeau')) e.copie[a.camp] = { s, par: a.id };
+  if (s.type !== 'buff') retenir(a, s, c);
   if (s.eff === 'surcharge') { a.surchargePc = a.pc; a.pc = 0; }
   if (s.cd > 0) a.cd[s.id] = s.cd;
   if (s.type === 'buff') {
     if (s.eff === 'bouclier') { if (abriter(e, c, R(c.pvMax * s.pui / 100), ev)) ev.push({ t: 'bouclier', id: c.id, n: c.bouclier }); }
+    else if (s.eff === 'tournee') { a.tournee = true; ev.push({ t: 'tournee', id: a.id }); }
+    else if (s.eff === 'tourner') { a.balle = (a.balle + 1) % 6; a.elan = s.v; a.rejoue++; ev.push({ t: 'barillet', id: a.id, n: a.balle }); }
+    else if (s.eff === 'muraille') for (const p of vivants(e, a.camp)) { if (abriter(e, p, R(p.pvMax * s.pui / 100), ev, s.duree)) ev.push({ t: 'bouclier', id: p.id, n: p.bouclier }); }
+    else if (s.eff === 'cueillir') { const n = c.fleur; c.fleur = 0; ev.push({ t: 'cueillie', id: c.id, n }); soigner(c, R(c.pvMax * s.v / 100 * n), ev); }
+    else if (s.eff === 'redoux') for (const p of vivants(e, a.camp)) { p.fleur = Math.min(3, p.fleur + 1); ev.push({ t: 'fleur', id: p.id, n: p.fleur }); }
+    else if (s.eff === 'boire') { ev.push({ t: 'fioleBue', id: c.id, nom: a.fioles.at(-1) }); a.fioles = a.fioles.slice(0, -1); soigner(c, R(c.pvMax * s.v / 100), ev); }
+    else if (s.eff === 'couronner') {
+      const q = passif(a, 'testament'), h = e.persos[a.heritier]; if (q) { if (h && h !== c) recalculer(h, 'regne', {}); recalculer(c, 'regne', { atk: q.equipe }); a.heritier = c.id; ev.push({ t: 'sacre', id: c.id, par: a.id }); }
+      if (abriter(e, c, R(c.pvMax * s.pui / 100), ev)) ev.push({ t: 'bouclier', id: c.id, n: c.bouclier });
+    }
+    else if (s.eff === 'prophetie') { c.augure = a.id; ev.push({ t: 'prophetie', id: c.id, par: a.id }); }
+    else if (s.eff === 'hiberner') { a.dort = s.duree; ev.push({ t: 'dort', id: a.id, n: a.dort, debut: true }); }
+    else if (s.eff === 'taniere') { a.taniere = s.v; ev.push({ t: 'taniere', id: a.id }); }
+    else if (s.eff === 'bis') bisser(e, a, c, s.v / 100, ev);
     else if (s.eff === 'abri') { a.abri = c.id; ev.push({ t: 'abri', id: c.id, par: a.id }); }
     else if (s.eff === 'aube') { c.aube = { par: a.id, v: s.v }; ev.push({ t: 'aube', id: c.id, par: a.id }); }
     else if (NOMSTAT[s.eff]) modifier(e, c, NOMSTAT[s.eff], s.pui, s.duree, ev);
@@ -400,7 +502,8 @@ export function jouer(e, x) {
     else if (s.eff === 'retour') { const L = c.buffs.filter(b => b.mal); for (const b of L) retirer(c, b); c.buffs = c.buffs.filter(b => !b.mal); ev.push({ t: 'retour', id: c.id, par: a.id }); soigner(c, Math.min(c.photo, c.pvMax) - c.pv, ev); }
     else if (s.eff === 'traversee') {
       for (const b of c.buffs) retirer(c, b);
-      Object.assign(c, { pv: R(c.pvMax * s.v / 100), pc: c.pcMax, cd: {}, buffs: [], init: 0, bouclier: 0, bouclierTours: 0, provoque: null, charge: null, echo: null, traque: null, aube: null, charme: false, garde: false, posture: false, absorbe: false, abri: -1, clone: 0, cache: -1, fige: -1 });
+      Object.assign(c, { pv: R(c.pvMax * s.v / 100), pc: c.pcMax, cd: {}, buffs: [], init: 0, bouclier: 0, bouclierTours: 0, provoque: null, charge: null, echo: null, traque: null, aube: null, charme: false, garde: false, posture: false, absorbe: false, abri: -1, clone: 0, cache: -1, fige: -1,
+        ardoise: 0, tournee: false, pantin: -1, balle: 0, elan: 0, fleur: 0, gestes: [], geste: null, fioles: [], augure: -1, malheur: -1, bulle: null, dort: 0, taniere: 0, ambi: 0, sifflets: 0, derniere: null });
       for (const q of e.persos) if (q.morts) q.morts = Math.min(q.morts, e.persos.filter(x => x.pv <= 0 && !x.larve && (passif(q, 'peage') || x.camp === q.camp)).length); // qui compte les morts ne perd pas le fil
       const n = a.pv; a.pv = a.bouclier = 0; ev.push({ t: 'degats', id: a.id, n, absorbe: 0, pv: 0, bouclier: 0, mort: true, sacrifice: true }, { t: 'traversee', id: c.id, par: a.id, pv: c.pv });
     }
@@ -421,23 +524,36 @@ export function jouer(e, x) {
   const suite2 = s.eff === 'crepuscule' ? aubeOuNuit(e, a) : null; if (suite2) { s = { ...s, el: suite2[0] }; ev[0].el = s.el; }
   e.reagit = !!reactionDe(e, a, s);
   const touches = s.aoe ? vivants(e, c.camp) : [c];
-  frapper(e, a, c, s, ev, () => { for (const t of touches) for (const k of K) for (const [x, part] of lames(s)) if (vivant(t)) coupDeSort(e, a, t, x, ev, k * part); if (s.eff === 'abordage' || s.eff === 'ancetres') for (const m of camp(e, a.camp)) if (m !== a && !m.larve && vivant(m) === (s.eff === 'abordage')) renfort(e, a, m, c, s.v, ev); if (s.pui > 0) traquer(e, a, touches, ev); for (const t of touches) argent(a, t, ev); });
+  frapper(e, a, c, s, ev, () => { if (s.eff === 'vider') { const pris = a.balle; for (let i = pris; i < 6; i++) { a.balle = i; for (const k of K) if (vivant(c) && vivant(a)) coupDeSort(e, a, c, s, ev, k); a.elan = 0; } a.balle = 0; ev.push({ t: 'barillet', id: a.id, n: 0 }); } else for (const t of touches) for (const k of K) for (const [x, part] of lames(s)) if (vivant(t)) coupDeSort(e, a, t, x, ev, k * part); if (s.eff === 'abordage' || s.eff === 'ancetres') for (const m of camp(e, a.camp)) if (m !== a && !m.larve && vivant(m) === (s.eff === 'abordage')) renfort(e, a, m, c, s.v, ev); if (s.pui > 0) traquer(e, a, touches, ev); for (const t of touches) argent(a, t, ev); });
   if (s.eff === 'dechainement') a.rage = 0;
-  reagir(e, a, c, ev, s);
+  if (s.eff === 'lancer') { const F = a.fioles; a.fioles = []; for (const fiole of F) { ev.push({ t: 'fioleLance', id: a.id, sur: c.id, nom: fiole }); reagir(e, a, c, ev, { ...s, fiole }); } } // Celsia
+  else if (s.eff !== 'ficelles') reagir(e, a, c, ev, s);
+  if (s.eff === 'bulle' && vivant(c) && !c.boss) { /* apres la reaction, comme l'Arret du temps */ c.bulle = { pv: s.v, tours: s.duree, par: a.id }; ev.push({ t: 'bulle', id: c.id, par: a.id, n: s.v }); }
+  if (s.eff !== 'ficelles' && s.eff !== 'filRouge') attacher(a, c, ev);
   if (s.eff === 'fige' && vivant(c) && !impassible(c) && !c.boss) { /* apres la reaction du sort : une fois fige, rien ne le touche */ c.fige = a.id; ev.push({ t: 'fige', id: c.id, par: a.id }); }
   if (suite2 && vivant(c) && vivant(a)) { const s2 = { ...s, el: suite2[1] }; ev.push({ t: 'crepuscule', id: a.id, sur: c.id, el: s2.el }); e.reagit = !!reactionDe(e, a, s2); frapper(e, a, c, s2, ev, () => coupDeSort(e, a, c, s2, ev)); reagir(e, a, c, ev, s2); } // Nyx : le second element
   e.reagit = false; if (s.eff === 'lameTrempee') a.lame = null; if (s.eff === 'clone' && vivant(a)) { a.clone = s.v; ev.push({ t: 'clonePose', id: a.id }); }
   if (s.eff === 'dette' && vivant(c) && vivant(a)) { const n = Math.min(a.pv - 1, R(a.pvMax * s.v / 100)); if (n > 0) { a.pv -= n; ev.push({ t: 'degats', id: a.id, n, absorbe: 0, pv: a.pv, bouclier: a.bouclier, mort: false, dette: true }); } } // Drago paie si la cible survit
   if (s.eff === 'curee' && !vivant(c) && vivant(a)) { a.pc = Math.min(a.pcMax, a.pc + prix); a.rejoue++; ev.push({ t: 'curee', id: a.id }); }
   if (s.eff === 'raffle' && vivant(a)) { a.double = true; ev.push({ t: 'double', id: a.id }); }
-  return finir(e, a, ev);
+  return finir(e, a, ev, s.eff !== 'vider' && s.eff !== 'ficelles', true);
 }
-function finir(e, a, ev) {
+function finir(e, a, ev, tire = false, attaque = tire) { // tire : une balle de Calixte est partie. attaque : il a frappe a ce tour
+  if (tire) tirer(a, ev);
+  if (passif(a, 'kata') && a.geste !== null) { // Lian : quatre gestes differents, puis le coup
+    if (a.gestes.length > 3) { if (attaque) { a.gestes = []; ev.push({ t: 'kata', id: a.id, n: 0 }); } }
+    else { a.gestes = a.gestes.includes(a.geste) ? [] : [...a.gestes, a.geste]; ev.push({ t: 'kata', id: a.id, n: a.gestes.length, rate: !a.gestes.length }); }
+  } a.geste = null;
+  if (a.malheur >= 0) { // Cassandre : s'il a attaque, il subit la moitie de ce qu'il a fait
+    const q = e.persos[a.malheur], n = attaque && vivant(q) ? ev.reduce((s, v) => s + (v.t === 'degats' && v.par === a.id && e.persos[v.id].camp !== a.camp ? v.n : 0), 0) : 0; a.malheur = -1; if (n && vivant(a)) { accomplir(e, q, ev, a); perdre(e, a, n / 2, ev, { malheur: true }); }
+  }
+  if (a.ardoise >= 1 && vivant(a)) { const n = a.ardoise * (passif(a, 'ardoise') ? .5 : 1); a.ardoise = 0; ev.push({ t: 'ardoisePaye', id: a.id, n: R(n) }); perdre(e, a, n, ev, { paye: true }); }
   if (a.sorts.some(s => s.eff === 'retour')) for (const p of debout(e, a.camp)) p.photo = p.pv; // Ottilie retient les PV de la fin de son tour
   for (const p of e.persos) p.cloneBrise = false;
   a.joues++; if (passif(a, 'eclipse') && vivant(a)) { a.el = a.el === 'Feu' ? 'Glace' : 'Feu'; ev.push({ t: 'passif', id: a.id, quoi: 'eclipse', el: a.el }); } if (a.rejoue > 0) { a.rejoue--; if (vivant(a) && !verifierFin(e, ev)) { e.encore = true; return ev; } } // il rejoue tout de suite
   const q = passif(a, 'croissance'); if (q && vivant(a) && grandir(a, TOUT, 'crois', q.v, q.max)) ev.push({ t: 'passif', id: a.id, quoi: 'croissance', n: a.crois, pv: a.pv });
   if (a.provoque && a.provoque.tours <= 0) a.provoque = null;
+  if (a.bulle) { const n = a.bulle.tours - 1; a.bulle = n > 0 ? { ...a.bulle, tours: n } : null; if (!a.bulle) ev.push({ t: 'bulleFin', id: a.id }); }
   a.init = 0; if (a.reserve) { a.reserve = false; a.init = 50; } e.actif = -1; verifierFin(e, ev); return ev; }
 const degeler = (p, ev) => { p.fige = -1; if (vivant(p)) ev.push({ t: 'figeFin', id: p.id }); };
 // Ottilie : tous les 10 tours de combat, c'est a elle. Deux Ottilie se partagent ces tours
@@ -446,6 +562,11 @@ export const avantHorloge = (e, p) => p.passif.v - e.tour % p.passif.v; // tours
 function verifierFin(e, ev) {
   if (e.fin >= 0) return true;
   for (const p of e.persos) if (p.fige >= 0 && (!vivant(e.persos[p.fige]) || !vivants(e, p.camp).length)) degeler(p, ev); // Ottilie tombe, ou il est le dernier debout
+  for (const p of e.persos) if (p.bulle && !vivant(e.persos[p.bulle.par])) { p.bulle = null; if (vivant(p)) ev.push({ t: 'bulleFin', id: p.id }); } // Ondine tombe
+  for (const p of e.persos) if (p.heritier >= 0 && !vivant(p)) { // Alienor tombe : son heritier recoit ses stats, une fois par combat
+    const h = e.persos[p.heritier], q = p.passif; p.heritier = -1; recalculer(h, 'regne', {}); if (p.legue || !vivant(h)) continue;
+    p.legue = true; for (const x of ['atk', 'def', 'vit']) h[x] += R(p.socle[x] * q.v / 100); ev.push({ t: 'testament', id: h.id, par: p.id });
+  }
   const v = [vivants(e, 0).length, vivants(e, 1).length];
   if (v[0] && v[1]) return false;
   e.fin = v[0] ? 0 : v[1] ? 1 : 2; ev.push({ t: 'fin', gagnant: e.fin });
@@ -474,6 +595,9 @@ export function suivant(e) {
     e.liens = e.liens.filter(l => l.par !== p.id && vivant(e.persos[l.par])); // pareil pour celui qui a pose le lien
     if (p.provoque && !p.provoque.tient) p.provoque.tours--; // il reste provoque pendant tout ce tour, voir finir
     if (p.bouclierTours && --p.bouclierTours <= 0) { if (p.bouclier > 0) ev.push({ t: 'bouclierFin', id: p.id }); p.bouclier = 0; p.immunise = false; }
+    { const q = passif(p, 'givre'), n = q && !maudit(p) ? Math.min(R(p.pvMax * .25), p.bouclier + R(p.pvMax * q.v / 100)) : 0; if (n) { p.bouclierTours = Math.max(p.bouclierTours, dureeBien(e, p, 2)); if (n > p.bouclier) { p.bouclier = n; ev.push({ t: 'passif', id: p.id, quoi: 'givre', bouclier: n }); } } } // Sigrid
+    for (const q of e.persos) if (q.augure >= 0 && (q.augure === p.id || !vivant(e.persos[q.augure]))) q.augure = -1; if (e.rouge && (e.rouge.par === p.id || [e.rouge.par, e.rouge.a, e.rouge.b].some(i => !vivant(e.persos[i])))) { ev.push({ t: 'filCasse', id: p.id, ids: [e.rouge.a, e.rouge.b] }); e.rouge = null; }
+    if (!equipier(e, p, 'fleurs')) p.fleur = 0; else if (p.fleur < 3 && ++p.fleur === 3) ev.push({ t: 'fleur', id: p.id, n: 3 }); // Nivia
     let boum = 0; p.buffs = p.buffs.filter(b => { if (b.t === 'action') { p.rejoue = Math.min(4, p.rejoue + 1); ev.push({ t: 'achat', id: p.id, quoi: 'rejoue' }); } if (--b.tours > 0) return true; retirer(p, b); if (b.t === 'bombe') boum += b.deg; return false; });
     if (boum) { p.pv = Math.max(0, p.pv - boum); relever(e, p, ev); ev.push({ t: 'explose', id: p.id }, { t: 'degats', id: p.id, n: boum, absorbe: 0, pv: p.pv, bouclier: p.bouclier, mort: p.pv <= 0, bombe: true }); suite(ev); if (!vivant(p)) { p.init = 0; e.actif = -1; if (verifierFin(e, ev)) break; continue; } }
     humeurs(e, p, ev); phase(p, ev); caprices(e, p, ev);
@@ -491,7 +615,7 @@ export function suivant(e) {
     global(e, ev); if (!vivant(p)) { p.init = 0; e.actif = -1; if (verifierFin(e, ev)) break; continue; }
     if (p.combo) { p.atk -= p.combo.atk; p.vit -= p.combo.vit; p.combo = null; }
     distordre(e, false, true); meneur(e, ev); meute(e, ev);
-    p.garde = p.posture = false; p.abri = -1; p.clone = 0; p.traque = null; for (const q of e.persos) if (q.aube?.par === p.id) q.aube = null;
+    p.garde = p.posture = p.tournee = false; p.taniere = 0; p.abri = -1; p.clone = 0; p.traque = null; for (const q of e.persos) if (q.aube?.par === p.id) q.aube = null;
     for (const k in p.cd) if (--p.cd[k] <= 0) delete p.cd[k];
     if (e.regen && p.camp === 1) soigner(p, R(p.pvMax * e.regen / 100), ev);
     if (e.meca && mecaTour(e, p, ev)) { finir(e, p, ev); continue; }
@@ -499,11 +623,12 @@ export function suivant(e) {
       const x = p.echo, c = e.persos[x.c]; p.echo = null;
       if (vivant(c)) { ev.push({ t: 'echo', id: c.id, par: p.id }); infliger(e, c, x.n, ev, { par: p.id, echo: true }); if (verifierFin(e, ev)) break; }
     }
+    if (p.dort) { p.dort--; p.rejoue = 0; ev.push({ t: 'dort', id: p.id, n: p.dort }); soigner(p, R(p.pvMax * SOMMEIL), ev); finir(e, p, ev); continue; } // Bjorn
     if (p.charme) { // Sylas : il attaque un des siens, sans toucher au sol
       p.charme = false; const L = vivants(e, p.camp).filter(q => q !== p);
       if (L.length) { const c = L[Math.floor(hasard(e) * L.length)]; ev.push({ t: 'charmeAgit', id: p.id, sur: c.id }, { t: 'action', id: p.id, sort: boutique(p) ? -1 : 0, c: c.id, charme: true });
         const v = abrite(e, c, ev); if (!esquive(e, p, v, ev)) { const d = calculer(e, p, v, 1, false, ev); apresCoup(e, p, v, ev, d, infliger(e, v, R(d), ev, { par: p.id })); }
-        finir(e, p, ev); continue; }
+        finir(e, p, ev, true); continue; }
     }
     if (!p.charge) return ev;
     const { s, c: ic } = p.charge, c = e.persos[ic]; p.charge = null;
@@ -512,7 +637,7 @@ export function suivant(e) {
       const S = p.sorts[s], K = redouble(p); e.reagit = !!reactionDe(e, p, S);
       frapper(e, p, c, S, ev, () => { for (const k of K) if (vivant(c)) coupDeSort(e, p, c, S, ev, k); traquer(e, p, [c], ev); argent(p, c, ev); }); reagir(e, p, c, ev, S); e.reagit = false;
     }
-    finir(e, p, ev);
+    finir(e, p, ev, true);
   }
   return ev;
 }
@@ -699,10 +824,12 @@ export function apercu(e, x) {
   if (x.s === -2 || viseAllie(s)) return r;
   r.voile = voilee(e, c, s) && !(s && s.eff === 'charge');
   const f = copier(e); f.fin = -1;
-  if (s && s.eff !== 'charge' && !s.hasard) { r.reaction = reactionDe(e, a, s); r.scelle = !r.reaction && s.eff !== 'fission' && !!sceauContre(e, a) && !!reaction(e.sol, elSort(a, s)); r.trempe = s.eff !== 'fission' && elSort(a, s) === 'Foudre' && r.reaction !== 'ÉLECTROCUTION' && (s.aoe ? vivants(e, c.camp).some(trempe) : trempe(c)); r.vide = !!e.sol && !solVerrouille(e) && (s.eff === 'fission' || e.sol === elSort(a, s)); }
+  if (c.camp === a.camp) { /* il casse une bulle */ }
+  else if (s && (s.eff === 'ficelles' || s.eff === 'lancer')) r.reaction = reactionDe(e, a, s);
+  else if (s && s.eff !== 'charge' && !s.hasard) { r.reaction = reactionDe(e, a, s); r.scelle = !r.reaction && s.eff !== 'fission' && !!sceauContre(e, a) && !!reaction(e.sol, elSort(a, s)); r.trempe = s.eff !== 'fission' && elSort(a, s) === 'Foudre' && r.reaction !== 'ÉLECTROCUTION' && (s.aoe ? vivants(e, c.camp).some(trempe) : trempe(c)); r.vide = !!e.sol && !solVerrouille(e) && (s.eff === 'fission' || e.sol === elSort(a, s)); }
   if (s && s.eff === 'charge') { r.degats[c.id] = R(estimer(e, a, c, s.pui / 10 * s.v)); r.plusTard = true; return r; }
   const N = 24, S = {};
-  for (let i = 0; i < N; i++) { const g = copier(e); g.rng = i * 977 + 5; for (const v of jouer(g, x)) if (v.t === 'degats') { if (v.dette) r.paie = v.n; else S[v.id] = (S[v.id] || 0) + v.n + v.absorbe; } }
+  for (let i = 0; i < N; i++) { const g = copier(e); g.rng = i * 977 + 5; for (const v of jouer(g, x)) if (v.t === 'bulleCoup') S[v.id] = (S[v.id] || 0) + v.n; else if (v.t === 'degats' && !v.paye) { if (v.dette) r.paie = v.n; else S[v.id] = (S[v.id] || 0) + v.n + v.absorbe; } }
   for (const k in S) r.degats[k] = R(S[k] / N);
   return r;
 }
@@ -719,10 +846,13 @@ export function notes(e, L) { // ce que vaut chaque action a premiere vue
   const p = e.persos[e.actif], V = [];
   for (const x of L) {
     const s = x.s < 0 ? null : p.sorts[x.s].eff === 'jumeau' ? { ...aRelancer(e, p), el: p.el } : p.sorts[x.s], c = e.persos[x.c]; let v; e.reagit = !!(s && reactionDe(e, p, s));
-    if (x.s === -2) v = p.pv < p.pvMax * .25 ? .25 : .02;
+    if (x.s === -2) v = (p.pv < p.pvMax * .25 ? .25 : .02) + (passif(p, 'kata') && p.gestes.length < 4 && !p.gestes.includes(-2) ? .25 : 0);
+    else if (c.bulle && c.camp === p.camp && !viseAllie(s)) { e.reagit = false; v = (.15 + .35 * c.atk / 600) * Math.min(1, 1.5 * (2 * p.atk - 320) * (s ? s.pui / 10 : 1) / c.bulle.pv); } // liberer celui qui est dans une bulle
     else if (viseAllie(s)) {
       const frappe = q => q.atk / 1100 * (q.double ? .3 : 1), r = c.pv / c.pvMax;
-      if (s.eff === 'doubleOuRien') v = p.argent >= 200 && p.argent < 900 ? .12 : 0; else if (s.eff === 'buffHasard') v = .6; else if (s.eff === 'boostTotal') v = 1.2;
+      if (s.eff === 'tournee') v = .35; else if (s.eff === 'tourner') v = p.balle === 4 || p.balle === 1 ? .6 : .2; else if (s.eff === 'muraille') v = .5; else if (s.eff === 'redoux') v = .12 * vivants(e, p.camp).filter(q => q.fleur < 3).length; else if (s.eff === 'cueillir') v = .12 * c.fleur * Math.min(1, (1 - r) * 3);
+      else if (s.eff === 'boire') v = .5 * (1.1 - r); else if (s.eff === 'couronner') v = (c.bouclier > 0 ? .02 : .4 * (1.2 - r)) + (p.heritier === c.id ? 0 : .12 * c.atk / 600); else if (s.eff === 'prophetie') v = c.augure >= 0 ? 0 : .4 * (1.2 - r); else if (s.eff === 'hiberner') v = .7 * (1 - r); else if (s.eff === 'taniere') v = .3 * vivants(e, p.camp).filter(q => q !== p && q.pv / q.pvMax * 100 < s.v).length; else if (s.eff === 'bis') v = .35 * (c.derniere.s ? Math.max(.3, c.derniere.s.pui / 10) * (c.derniere.s.aoe ? 2.5 : 1) : 1) * c.atk / 550;
+      else if (s.eff === 'doubleOuRien') v = p.argent >= 200 && p.argent < 900 ? .12 : 0; else if (s.eff === 'buffHasard') v = .6; else if (s.eff === 'boostTotal') v = 1.2;
       else if (s.eff === 'bouclier') v = c.bouclier > 0 ? 0 : .55 * (1.2 - r); else if (s.eff === 'absorption') v = c.absorbe ? 0 : .5 * (1.25 - r);
       else if (s.eff === 'abri') v = .15 + .5 * (1 - r) + (p.pv / p.pvMax < .35 ? -.4 : 0); else if (s.eff === 'aube') v = c.aube ? 0 : .7 * (1.05 - r);
       else if (NOMSTAT[s.eff]) v = c.buffs.some(b => b.stat === NOMSTAT[s.eff] && b.n > 0) ? 0 : .15 + .35 * c.atk / 1100;
@@ -733,10 +863,10 @@ export function notes(e, L) { // ce que vaut chaque action a premiere vue
     else {
       let mult = s ? s.pui / 10 : 1;
       if (s) { if (s.eff === 'amplificateur' && !e.sol || s.eff === 'fission' && e.sol) mult *= 1 + 2 * s.v / 100; if (s.eff === 'coupDeGrace' && c.pv / c.pvMax * 100 < s.seuil) mult *= s.v; if (s.eff === 'echo') mult *= 1.6; if (s.eff === 'chaine') mult *= 1.8; if (s.eff === 'prise') mult *= glace(c, s); if (s.eff === 'traque') mult *= 1 + .4 * Math.min(3, vivants(e, p.camp).length - 1); if (s.eff === 'clone') mult *= 1.4; if (s.eff === 'couronne' && p.el === 'Feu') mult *= 1 + s.v / 100; if (s.eff === 'crepuscule') mult *= 2; if (s.eff === 'abordage' || s.eff === 'ancetres') mult += s.v / 10 * camp(e, p.camp).filter(q => q !== p && !q.larve && vivant(q) === (s.eff === 'abordage')).length;
-        if (s.eff === 'charge') mult *= s.v * .5; if (s.eff === 'renversement') mult *= 1 + Math.max(0, c.init) * s.v / 100; if (s.eff === 'surcharge') mult *= 1 + (p.pc - s.cout) * s.v / 100; if (s.eff === 'rites') mult *= 1 + camp(e, p.camp).filter(x => x.pv <= 0).length * s.v / 100; if (s.eff === 'vengeance') mult *= 1 + p.veng * s.v / 100; if (s.eff === 'dechainement') mult *= dechaine(p, s); if (s.eff === 'doubleLame' && passif(p, 'decisif') && p.coupsDonnes % 3 === 1) mult *= 1.5; }
+        if (s.eff === 'vider') mult *= 6 - p.balle; if (s.eff === 'volontes') mult *= 1 + (1 - p.pv / p.pvMax) * s.v / 100; if (s.eff === 'solo') mult *= 1 + p.ambi * s.v / 100; if (s.eff === 'charge') mult *= s.v * .5; if (s.eff === 'renversement') mult *= 1 + Math.max(0, c.init) * s.v / 100; if (s.eff === 'surcharge') mult *= 1 + (p.pc - s.cout) * s.v / 100; if (s.eff === 'rites') mult *= 1 + camp(e, p.camp).filter(x => x.pv <= 0).length * s.v / 100; if (s.eff === 'vengeance') mult *= 1 + p.veng * s.v / 100; if (s.eff === 'dechainement') mult *= dechaine(p, s); if (s.eff === 'doubleLame' && passif(p, 'decisif') && p.coupsDonnes % 3 === 1) mult *= 1.5; }
       const cs = s && s.aoe ? vivants(e, c.camp) : [c]; v = 0;
-      for (const t of cs) { const d = mult > 0 ? estimer(e, s?.eff === 'miroir' ? t : s?.eff === 'coupRempart' ? { ...p, atk: p.def } : p, t, mult, s && s.perce) * (p.double ? 1 + .9 * p.double : 1) : 0; if (s?.eff === 'dette' && d < t.pv + t.bouclier) v -= s.v / 125; v += Math.min(d, t.pv + t.bouclier) / t.pvMax + (d >= t.pv + t.bouclier ? .5 : 0); }
-      if (s) { const n = reactionDe(e, p, s); if (n && s.eff !== 'charge') v += (n === 'EXPLOSION' ? .2 : n === 'ÉLECTROCUTION' ? .08 * vivants(e, c.camp).length : .14) * (s.eff === 'detonation' ? 1.5 : 1); if (s.eff === 'provocation') v += .15; if (s.eff === 'fige') v += impassible(c) || c.boss ? 0 : .35 * c.atk / 600; if (s.eff === 'vole' && e.dist) v += .4 * Math.min(s.v, Math.max(0, c.init)) / 100; if (s.eff === 'couronne' && p.el === 'Glace') v += .4 * (1 - p.pv / p.pvMax); if (s.eff === 'courant') v += .6 * Math.max(0, c.init - Math.min(c.init, ...vivants(e, p.camp).filter(q => q !== p).map(q => q.init))) / 100; if (s.eff === 'balance') v += c.boss ? 0 : 1.2 * Math.max(0, c.pv / c.pvMax - p.pv / p.pvMax); if (s.eff === 'raffle') v += .15; if (s.eff === 'morsure') v += .4 * (1 - p.pv / p.pvMax); if (s.eff === 'trempe') v += trempe(c) ? 0 : .15 * vivants(e, p.camp).filter(q => q.el === 'Foudre').length; if (s.eff === 'malediction') v += maudit(c) ? 0 : .12 + .15 * (1 - c.pv / c.pvMax); if (s.eff === 'charme') v += c.charme || vivants(e, c.camp).length < 2 ? 0 : .5 * c.atk / 600; if (s.eff === 'duel') v += c.provoque?.duel ? 0 : .12 + .1 * p.pv / p.pvMax; if (s.eff === 'marque') v += c.buffs.some(b => b.t === 'marque') ? 0 : .25; if (s.eff === 'silence') v += muet(c) ? 0 : .3 * c.atk / 600; if (s.eff === 'bombe') v = vivants(e, c.camp).reduce((n, t) => n + (t.buffs.some(b => b.t === 'bombe') ? 0 : Math.min(.35, s.deg / t.pvMax)), 0); if (s.eff === 'contagion') v += nbMalus(c) * .12; if (NOMSTAT[s.eff]) v += c.buffs.some(b => b.mal && b.stat === NOMSTAT[s.eff]) ? 0 : .3 * c.atk / 600; }
+      for (const t of cs) { const d = mult > 0 ? estimer(e, s?.eff === 'ficelles' ? e.persos[p.pantin] : s?.eff === 'miroir' ? t : s?.eff === 'coupRempart' ? { ...p, atk: p.def } : p, t, mult, s && s.perce) * (p.double ? 1 + .9 * p.double : 1) : 0; if (s?.eff === 'dette' && d < t.pv + t.bouclier) v -= s.v / 125; v += Math.min(d, t.pv + t.bouclier) / t.pvMax + (d >= t.pv + t.bouclier ? .5 : 0); }
+      if (s) { const n = reactionDe(e, p, s); if (n && s.eff !== 'charge') v += (n === 'EXPLOSION' ? .2 : n === 'ÉLECTROCUTION' ? .08 * vivants(e, c.camp).length : .14) * (s.eff === 'detonation' ? 1.5 : 1); if (s.eff === 'provocation') v += .15; if (s.eff === 'maree') v += c.boss ? .05 : s.v / 100 * c.pv / c.pvMax; if (s.eff === 'eclats') v += Math.min(c.pv, c.pvMax * s.v / 100, vivants(e, p.camp).reduce((n, q) => n + q.bouclier, 0)) / c.pvMax; if (s.eff === 'balayage' || s.eff === 'tourbillon') v += .1; if (s.eff === 'passer') v += Math.min(c.pv, p.ardoise) / c.pvMax + p.ardoise / p.pvMax / 2; if (s.eff === 'filRouge') v += .3; if (s.eff === 'racket') v += .12; if (s.eff === 'malheur') v += .25; if (s.eff === 'lancer') v += .2 * p.fioles.length; if (s.eff === 'troc') v += .15 * c.buffs.filter(b => b.stat && b.n > 0).length + Math.min(.4, c.bouclier / c.pvMax * 1.5); if (s.eff === 'bulle') v += c.boss || c.bulle ? 0 : .35 * c.atk / 600; if (s.eff === 'fige') v += impassible(c) || c.boss ? 0 : .35 * c.atk / 600; if (s.eff === 'vole' && e.dist) v += .4 * Math.min(s.v, Math.max(0, c.init)) / 100; if (s.eff === 'couronne' && p.el === 'Glace') v += .4 * (1 - p.pv / p.pvMax); if (s.eff === 'courant') v += .6 * Math.max(0, c.init - Math.min(c.init, ...vivants(e, p.camp).filter(q => q !== p).map(q => q.init))) / 100; if (s.eff === 'balance') v += c.boss ? 0 : 1.2 * Math.max(0, c.pv / c.pvMax - p.pv / p.pvMax); if (s.eff === 'raffle') v += .15; if (s.eff === 'morsure') v += .4 * (1 - p.pv / p.pvMax); if (s.eff === 'trempe') v += trempe(c) ? 0 : .15 * vivants(e, p.camp).filter(q => q.el === 'Foudre').length; if (s.eff === 'malediction') v += maudit(c) ? 0 : .12 + .15 * (1 - c.pv / c.pvMax); if (s.eff === 'charme') v += c.charme || vivants(e, c.camp).length < 2 ? 0 : .5 * c.atk / 600; if (s.eff === 'duel') v += c.provoque?.duel ? 0 : .12 + .1 * p.pv / p.pvMax; if (s.eff === 'marque') v += c.buffs.some(b => b.t === 'marque') ? 0 : .25; if (s.eff === 'silence') v += muet(c) ? 0 : .3 * c.atk / 600; if (s.eff === 'bombe') v = vivants(e, c.camp).reduce((n, t) => n + (t.buffs.some(b => b.t === 'bombe') ? 0 : Math.min(.35, s.deg / t.pvMax)), 0); if (s.eff === 'contagion') v += nbMalus(c) * .12; if (NOMSTAT[s.eff]) v += c.buffs.some(b => b.mal && b.stat === NOMSTAT[s.eff]) ? 0 : .3 * c.atk / 600; }
       if (c.posture) v *= .55; if (c.absorbe) v *= x.s === -1 ? .8 : .2;
     }
     V.push(v);
