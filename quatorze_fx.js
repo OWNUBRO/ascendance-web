@@ -3,7 +3,7 @@ import { LAMES, ATELIER, AURAS } from './partitions.js';
 import { EMat, EVol, V, Arc, Al, Haut, fois, plus, Pal } from './outils_fx.js';
 const { Or, Blanc, Eau, Feu, Foudre, Glace, Jade, Rouge, Rose, Ombre, Cendre, Acier } = EMat, { Face, Debout, Roue, Tournoie, Fleche } = EVol;
 const arme = (bas, haut, os = 'Arme_R_0') => [os, [0, bas, 0], [0, haut, 0]];
-Object.assign(LAMES, { anton: [arme(-84, -136)], colombe: [], calixte: [arme(-52, -63)], thalia: [arme(-78, -110)], celsia: [], nivia: [], alienor: [arme(-88, -108)], cassandre: [], lian: [], sigrid: [arme(-78, -126)], nadja: [arme(-8, -44), arme(-8, -36, 'Arme_L_0')], ondine: [arme(-64, -94)], bjorn: [], jett: [arme(-16, -84)] });
+Object.assign(LAMES, { anton: [arme(-84, -136)], colombe: [], calixte: [arme(-52, -63)], thalia: [arme(-78, -110)], celsia: [], nivia: [], alienor: [arme(-88, -108)], cassandre: [], lian: [], sigrid: [arme(-78, -126)], nadja: [arme(-8, -44), arme(-8, -36, 'Arme_L_0')], ondine: [arme(-64, -94)], bjorn: [], jett: [arme(-62, -106)] });
 Object.assign(AURAS, { anton: { G: 9, C1: 'Foudre', C2: 'Or' }, colombe: { G: 12, C1: 'Glace', C2: 'Rose' }, calixte: { G: 10, C1: 'Feu', C2: 'Or' }, thalia: { G: 10, C1: 'Eau', C2: 'Blanc' }, celsia: { G: 10, C1: 'Feu', C2: 'Jade' }, nivia: { G: 12, C1: 'Glace', C2: 'Rose' }, alienor: { G: 26, C1: 'Or', C2: 'Feu' }, cassandre: { G: 24, C1: 'Glace', C2: 'Or' }, lian: { G: 10, C1: 'Eau', C2: 'Jade' }, sigrid: { G: 12, C1: 'Glace', C2: 'Acier' }, nadja: { G: 1, C1: 'Foudre', C2: 'Or' }, ondine: { G: 26, C1: 'Eau', C2: 'Rose' }, bjorn: { G: 12, C1: 'Glace', C2: 'Blanc' }, jett: { G: 9, C1: 'Foudre', C2: 'Rouge' } });
 /* image de l'impact et contact : les memes que dans l'animation (anim_impacts.json) */
 const A = (nom, E, Arme, Coups) => ATELIER[nom] = { E, Arme, Coups };
@@ -20,6 +20,7 @@ A('nadja', 'Foudre', 'Double', { normale: [14, true], elem: [20, true], aoe: [29
 A('alienor', 'Feu', 'Lame', { normale: [16, true], elem: [21, false], aoe: [28, false], couronner: [34, false], volontes: [32, false] });
 A('cassandre', 'Glace', 'Magie', { normale: [16, false], elem: [25, false], aoe: [33, false], prophetie: [36, false], malheur: [32, false] });
 A('ondine', 'Eau', 'Magie', { normale: [19, false], elem: [25, false], aoe: [37, false], bulle: [36, false], tourbillon: [33, false] });
+A('jett', 'Foudre', 'Lourde', { normale: [15, true], elem: [18, false], aoe: [20, false], bis: [30, false], solo: [47, false] });
 /*FIN*/
 const haut = (p, z) => plus(p, V(0, 0, z)), chacun = (e, I, pas, f) => { for (let k = 0; k < e.N; k++) e.A(I + pas * k, () => f(k)); };
 const tape = (e, k, r, m) => { e.Dechaine(k, r, m); e.Impact(e.H(k), r, m); e.Secoue(k, .22); e.Camera(.05); };
@@ -77,7 +78,7 @@ function balle(e, I, k, m, t = 1) { e.A(I, () => { balleVole(e, k, m, t); e.Came
 function poing(e, k, t, m = Eau) { const p = e.H(k); e.Vol('poing', m, Face, t * .7, 4, 6, u => plus(p, fois(e.Av, -40 * (1 - u))), Blanc, true); e.Impact(p, t, m); e.Onde(p, t * .9, m, 10); }
 function perles(e, p, n, t) { e.Gerbe('goutte', Rose, Face, n >> 1, t * .7, p, 1, 26, Blanc); for (let k = 0; k < n; k++) { const a = Al(0, 6.28), r = Al(20, 60); e.Bulle(plus(p, V(Math.cos(a) * r, Math.sin(a) * r, Al(-40, 50))), t * Al(.5, 1), Al(16, 26), k % 2 ? Eau : Rose, false); } }
 function griffes(e, k, t) { const p = e.H(k); for (const d of [-20, 0, 20]) e.Entaille(plus(p, fois(e.Dr, d)), .75, t, Glace); e.Gerbe('griffe', Glace, Tournoie, 3, .16, p, 1, 24, Blanc); e.Secoue(k, .2); }
-function sonne(e, t, n, m, r = .8) { for (let k = 0; k < n; k++) e.A(t + 3 * k, () => { const p = e.P(0, .5 + .45 * k, 1.1); e.Onde(e.P(0, 0, 0), r + .8 * k, m, 14); e.Halo(p, 8, .5 + .12 * k, 1, k % 2 ? Rouge : m); }); }
+function sonne(e, t, n, m, r = .8) { for (let k = 0; k < n; k++) e.A(t + 3 * k, () => { const p = e.P(0, .5 + .45 * k, 1.1); e.Onde(e.P(0, 0, 0), r, m, 14); /* au-dela de .8 la vague leve une poussiere qui cache le visage */ e.Halo(p, 8, .5 + .12 * k, 1, k % 2 ? Rouge : m); }); }
 const petiteFiole = (e, k, I, m) => jette(e, 'bombe', m, Blanc, .3, I - 12, 12, k, .6);
 /* les sorts propres : dessines par leur effet, pour qu'un autre perso qui les apprend en Expedition ait le meme dessin */
 const SORTS = {
