@@ -130,7 +130,7 @@ function genre(n) {
 // une vingtaine de dessins de moins par perso et par passe. Fait une fois par modele.
 const ORDRE = ['Face_00', 'EyeWhite', 'EyeIris', 'EyeExtra', 'EyeHighlight', 'Eyeline', 'Eyelash', 'Brow'];
 const COTE = () => reglage.suffixe ? 512 : 1024;
-function fusionner(gltf, M) {
+function fusionner(gltf, M, cle) {
   if (gltf.fusion) return gltf.fusion;
   const cartes = [...new Set(M.map(o => o.material.map))], n = COTE(), data = new Uint8Array(n * n * 4 * cartes.length), k = document.createElement('canvas'); k.width = k.height = n; const g = k.getContext('2d', { willReadFrequently: true });
   cartes.forEach((m, i) => { g.clearRect(0, 0, n, n); if (!m?.image) { g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); } else { g.imageSmoothingEnabled = !palette(m); g.drawImage(m.image, 0, 0, n, n); } data.set(g.getImageData(0, 0, n, n).data, i * n * n * 4); m?.dispose(); });
@@ -138,13 +138,14 @@ function fusionner(gltf, M) {
   const plat = (a, F, t, defaut) => { const r = new F(a.count * t); for (let i = 0; i < a.count; i++) for (let k = 0; k < t; k++) r[i * t + k] = k < a.itemSize ? a.getComponent(i, k) : defaut; return new T.BufferAttribute(r, t); };
   const piece = o => { const g = new T.BufferGeometry(), A = o.geometry.attributes, c = A.position.count, m = o.material.map, nom = o.material.name;
     for (const [a, F, t] of [['position', Float32Array, 3], ['normal', Float32Array, 3], ['uv', Float32Array, 2], ['skinIndex', Uint16Array, 4], ['skinWeight', Float32Array, 4]]) g.setAttribute(a, plat(A[a], F, t, 0));
-    g.setAttribute('vc', A.color ? plat(A.color, Float32Array, 4, 1) : new T.BufferAttribute(new Float32Array(c * 4), 4)); const f = new Float32Array(c * 4), v = [cartes.indexOf(m), genre(nom), /^M_Lueur/.test(nom) ? 2.2 : DOUBLURE.test(nom) ? -1 : 1, palette(m) ? 1 : 0]; for (let i = 0; i < c; i++) f.set(v, i * 4); g.setAttribute('ag', new T.BufferAttribute(f, 4));
+    g.setAttribute('vc', A.color ? plat(A.color, Float32Array, 4, 1) : new T.BufferAttribute(new Float32Array(c * 4), 4)); const f = new Float32Array(c * 4), v = [cartes.indexOf(m), genre(nom), /^M_Lueur/.test(nom) ? 2.2 : DOUBLURE.test(nom) || ENDROIT[cle.toLowerCase()] === nom ? -1 : 1, palette(m) ? 1 : 0]; for (let i = 0; i < c; i++) f.set(v, i * 4); g.setAttribute('ag', new T.BufferAttribute(f, 4));
     if (o.morphTargetDictionary) { g.morphAttributes.position = o.geometry.morphAttributes.position.map(a => plat(a, Float32Array, 3)); g.morphTargetsRelative = o.geometry.morphTargetsRelative; } g.setIndex([...o.geometry.index.array]); return g; };
   const face = M.filter(o => o.morphTargetDictionary).map(o => [Math.max(0, ORDRE.findIndex(x => o.material.name.includes(x))), o]).sort((a, b) => a[0] - b[0]).map(([k, o]) => { const g = piece(o); g.setAttribute('rang', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(k), 1)); return g; });
   const corps = M.filter(o => !o.morphTargetDictionary), L = [corps.filter(o => !o.material.transparent), corps.filter(o => o.material.transparent)].map(l => l.length ? souder(mergeGeometries(l.map(piece))) : null);
   return gltf.fusion = { carte, plein: L[0], troue: L[1], visage: face.length ? mergeGeometries(face) : null, mines: M.find(o => o.morphTargetDictionary)?.morphTargetDictionary };
 }
 const DOUBLURE = /^Tissu_(manteau_xd|manteau_dd|traine_d|ciel_d|blouse_d|jupe_wd|eau_d|cape_id|vague_d)/; /* dessinee seulement vue de l'interieur, sinon elle traverse le tissu du dessus */
+const ENDROIT = { alienor: 'Tissu', cassandre: 'Tissu', ondine: 'Tissu_eau1' }; /* meme chose pour le dessus de leurs manches larges, qui percait la doublure */
 const palette = m => /Palette/.test(m?.name || '');
 const cache = {};
 export const reglage = { suffixe: '' }; // '_l' : modeles legers pour telephone
@@ -156,7 +157,7 @@ export class Perso3D {
   constructor(gltf, cle, infos) {
     this.cle = cle; this.infos = infos; this.racine = new T.Group(); this.modele = clone(gltf.scene); this.racine.add(this.modele);
     this.u = { uTemps: temps, uFlash: { value: 0 }, uFondu: { value: 1 }, uAura: { value: new T.Color(0, 0, 0) }, uTeinte: { value: new T.Color(1, 1, 1) } };
-    this.mines = []; const M = []; this.modele.traverse(o => { if (o.isSkinnedMesh) M.push(o); }); const F = fusionner(gltf, M), chaleur = { value: new T.Vector4(...CHALEUR[infos.el]) }, tete = M[0];
+    this.mines = []; const M = []; this.modele.traverse(o => { if (o.isSkinnedMesh) M.push(o); }); const F = fusionner(gltf, M, cle), chaleur = { value: new T.Vector4(...CHALEUR[infos.el]) }, tete = M[0];
     const dessin = (encre, trous, visage = false) => new T.ShaderMaterial({ vertexShader: SOMMET, fragmentShader: encre ? ENCRE : PIXEL, side: encre ? T.BackSide : T.DoubleSide, defines: { RECUL: '.04', VISAGE: visage ? 1 : 0, NEUF: infos.neuf ? 1 : 0, TROUS: trous ? 1 : 0 }, uniforms: { ...this.u, carte: { value: F.carte }, uChaleur: chaleur, uCoque: { value: encre ? 1 : 0 } } });
     for (const [g, trous] of [[F.plein, false], [F.troue, true]]) if (g) for (const encre of [false, true]) { const k = new T.SkinnedMesh(g, dessin(encre, trous)); k.bind(tete.skeleton, tete.bindMatrix); k.frustumCulled = false; k.castShadow = encre && !trous; k.renderOrder = encre ? 1 : 0;/* contour apres le corps : presque tout est deja cache */ tete.parent.add(k); }
     if (F.visage) { const k = new T.SkinnedMesh(F.visage, dessin(false, true, true)); k.morphTargetDictionary = F.mines; k.morphTargetInfluences = Object.keys(F.mines).map(() => 0); k.name = 'Visage'; k.bind(tete.skeleton, tete.bindMatrix); k.frustumCulled = false; tete.parent.add(k); this.mines.push(k); } // une seule piece : neuf dessins et neuf squelettes de moins par perso
